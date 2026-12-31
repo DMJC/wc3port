@@ -38,11 +38,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <time.h>
 #include <unistd.h>
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libavutil/frame.h>
 #include "sdl.h"
+
+static double now_s(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec + ts.tv_nsec / 1e9; }
 
 enum { MOVIE_OPEN, MOVIE_SEGMENT, MOVIE_FRAME, MOVIE_CLOSE, COMM_LINE, COMM_OPEN, COMM_FRAME, COMM_STOP };   /* as port.h */
 extern void (*port_movie_hook)(s32, const void *, s32, s32, s32, s32);
@@ -129,6 +132,7 @@ typedef struct Dec {
   int want_audio;
   char path[600];
   int stop, done, failed;
+  double opened;            /* when it was opened (now_s) */
   AVFrame *q[QN];
   double qt[QN];
   int qh, qn;
@@ -279,6 +283,7 @@ static Dec *dec_open(const char *path, u32 branch, double start, int want_audio)
   if (want_audio) d->ar = malloc(sizeof(s16) * 2 * AR_FRAMES);
   snprintf(d->path, sizeof d->path, "%s", path);
   d->branch = branch;
+  d->opened = now_s();
   pthread_mutex_init(&d->mu, 0);
   pthread_cond_init(&d->cv, 0);
   if (pthread_create(&d->th, 0, dec_thread, d)) { free(d->ar); free(d); return 0; }
@@ -377,9 +382,16 @@ static struct {
   double frame_s;
   Dec *cur, *next;
   double want;              /* the frame time to show */
+  double offset;            /* the clip time where the game's branch started (a clip running across -1 branches) */
+  int lead;                 /* cur is the next branch's clip, played from its start over -1 branches before it */
   int rx, ry, rw, rh;       /* the movie's rectangle on the 640x480 screen */
   u8 ref[640 * 480];        /* the decoded movie frame, as drawn there */
   int ref_ok;
+  double frame_at;          /* when the game showed its frame (now_s) */
+  int pic_ok;               /* the picture texture holds a frame of this movie */
+  int shown_hd;             /* the last present drew the HD picture */
+  int n_new, n_held, n_low;  /* (WC3SA_HDLOG: HD frames shown, presents held, game pictures shown) */
+  double t_open;
   void *ovl;
   u32 ovl_px[640 * 480];
   pthread_mutex_t mu;       /* hook (game threads) against present */
@@ -420,9 +432,56 @@ static void select_branch(u32 branch, u32 after) {
   H.next = open_branch(after);
 }
 
+/* movies.ini marks the branch -1: the HD set has no clip of its own for
+   it, its picture being part of the clip of the branch before or after */
+static int is_skip(u32 b) { return H.ini && b < 26 && !strcmp(H.ini->map[b], "-1"); }
+
+/* the game starts H.list[k], the branch before it having shown prev
+   frames of prev_fs s. A -1 branch continues the clip playing (its time
+   added on), or, with none, plays the next listed branch's clip from its
+   start, that branch then continuing it: the game keeps its own branches
+   and their running time, and the HD picture runs on unbroken. */
+static void start_branch(int k, int prev, double prev_fs) {
+  u32 b = H.list[k];
+  double run = (prev > 0 && prev != 0x7fffffff ? prev : 0) * prev_fs;
+  if (is_skip(b)) {
+    if (H.cur && !H.cur->failed) {
+      H.offset += run;
+      if (getenv("WC3SA_HDLOG")) sa_log("hd branch %s %u: -1, clip %u runs on at %.2f s\n", H.name, b, H.cur->branch, H.offset);
+      return;
+    }
+    for (int j = k + 1; j < 11 && H.list[j] != 0xffffffffu; j++)
+      if (!is_skip(H.list[j])) {
+        select_branch(H.list[j], 0xffffffffu);
+        H.offset = 0;
+        H.lead = H.cur != 0;
+        if (getenv("WC3SA_HDLOG")) sa_log("hd branch %s %u: -1, clip %u from its start\n", H.name, b, H.list[j]);
+        return;
+      }
+    return;
+  }
+  if (H.lead && H.cur && H.cur->branch == b) {   /* the clip started over the -1 branches before this one */
+    H.offset += run;
+    H.lead = 0;
+    if (getenv("WC3SA_HDLOG")) sa_log("hd branch %s %u: its clip runs on at %.2f s\n", H.name, b, H.offset);
+    u32 after = H.list[k + 1];
+    if (after != 0xffffffffu && after != b && !(H.next && H.next->branch == after)) { dec_close(H.next); H.next = open_branch(after); }
+    return;
+  }
+  H.lead = 0;
+  H.offset = 0;
+  select_branch(b, H.list[k + 1]);
+}
+
 void sa_dsound_mute(void *dsb, int on);
 
 static void close_all(void) {
+  if (getenv("WC3SA_HDLOG") && H.active && H.t_open > 0) {
+    double s = now_s() - H.t_open;
+    sa_log("hd movie %s: %.1f s, %d HD frames (%.1f/s), %d held, %d game pictures\n", H.name, s, H.n_new, s > 0 ? H.n_new / s : 0, H.n_held, H.n_low);
+  }
+  H.n_new = H.n_held = H.n_low = 0;
+  H.t_open = 0;
   if (getenv("WC3SA_HDLOG") && g_amixes)
     sa_log("hd sound %s: %d mixes, %d drops, %d waits, worst offset %.0f ms\n", H.name, g_amixes, g_adrops, g_awaits, g_aworst * 1000);
   g_amixes = g_adrops = g_awaits = 0; g_aworst = 0;
@@ -433,8 +492,12 @@ static void close_all(void) {
   dec_close(H.cur);
   dec_close(H.next);
   H.cur = H.next = 0;
+  H.offset = 0;
+  H.lead = 0;
   H.active = 0;
   H.ref_ok = 0;
+  H.pic_ok = 0;
+  H.shown_hd = 0;
 }
 
 /* ---- in-flight comm clips (inflight/ in the folder). A pilot's radio
@@ -511,6 +574,7 @@ static SA_CDECL void hook(s32 ev, const void *p, s32 a, s32 b, s32 c, s32 d) {
       for (int i = 0; i < g_nini; i++)
         if (!strcasecmp(g_ini[i].sec, H.name)) H.ini = &g_ini[i];
       H.active = 1;
+      H.t_open = now_s();
       break;
     }
     case MOVIE_SEGMENT: {
@@ -519,22 +583,24 @@ static SA_CDECL void hook(s32 ev, const void *p, s32 a, s32 b, s32 c, s32 d) {
       for (; i < 11 && l[i] != 0xffffffffu; i++) H.list[i] = l[i];
       H.list[i] = 0xffffffffu;
       H.seg = 0;
+      int prev = H.last_frame;
+      double prev_fs = H.frame_s;
       H.last_frame = 0x7fffffff;
       H.frame_s = a / 1e6;
       if (b != (s32)(size_t)H.dsb && H.muted) { sa_dsound_mute(H.dsb, 0); H.muted = 0; }
       H.dsb = (void *)(size_t)b;
       H.audio = H.audio_opt && H.dsb;
-      if (H.active && H.list[0] != 0xffffffffu) select_branch(H.list[0], H.list[1]);
+      if (H.active && H.list[0] != 0xffffffffu) start_branch(0, prev, prev_fs);
       break;
     }
     case MOVIE_FRAME: {
       if (!H.active) break;
       if (c < H.last_frame && H.last_frame != 0x7fffffff && H.list[H.seg + 1] != 0xffffffffu) {
         H.seg++;                      /* the next queued branch has started */
-        select_branch(H.list[H.seg], H.list[H.seg + 1]);
+        start_branch(H.seg, H.last_frame, H.frame_s);
       }
       H.last_frame = c;
-      H.want = (c - 1) * H.frame_s;
+      H.want = H.offset + (c - 1) * H.frame_s;
       {   /* the HD sound for this branch, if it has one, in place of the game's */
         int use = H.audio && H.cur && !H.cur->failed && H.cur->has_audio != 0;
         audio_set(use ? H.cur : 0, H.want);
@@ -548,6 +614,7 @@ static SA_CDECL void hook(s32 ev, const void *p, s32 a, s32 b, s32 c, s32 d) {
       for (int y = 0; y < h && H.ry + y < 480; y++)
         memcpy(H.ref + (H.ry + y) * 640 + H.rx, scr + a + y * b, w <= 640 - H.rx ? w : 640 - H.rx);
       H.ref_ok = 1;
+      H.frame_at = now_s();
       break;
     }
     case MOVIE_CLOSE:
@@ -593,7 +660,7 @@ static SA_CDECL void hook(s32 ev, const void *p, s32 a, s32 b, s32 c, s32 d) {
 }
 
 /* a decoded picture on the GPU: the texture and which decoder's frame it holds */
-typedef struct { void *tex; int tw, th; const void *shown; } Pic;
+typedef struct { void *tex; int tw, th; const void *shown; int n; } Pic;   /* (n: frames uploaded) */
 
 /* the newest frame of d due at `want` (or its first, for a new decoder)
    into pic; 0 if pic holds none of d's frames yet */
@@ -621,6 +688,7 @@ static int upload(void *ren, Dec *d, double want, Pic *pic) {
     if (pic->tex) {
       SDL_UpdateYUVTexture(pic->tex, 0, f->data[0], f->linesize[0], f->data[1], f->linesize[1], f->data[2], f->linesize[2]);
       pic->shown = d;
+      pic->n++;
     }
     p_av_frame_free(&f);
   }
@@ -629,22 +697,45 @@ static int upload(void *ren, Dec *d, double want, Pic *pic) {
 static Pic g_movie_pic, g_comm_pic;
 static u32 g_lut[256];   /* the screen's colours (ARGB), as last presented */
 
-/* video.c: draw the screen with the HD frame; 0 = not now (draw as usual).
-   bits: 8-bit rows (pitch < 0: bottom-up); lut: ARGB per colour. */
-int sa_hd_present(void *ren, const u8 *bits, int w, int h, int pitch, const u32 *lut) {
-  memcpy(g_lut, lut, sizeof g_lut);
-  if (!H.on || !H.active) return 0;
-  pthread_mutex_lock(&H.mu);
-  double want = H.want;   /* the HD sound's clock while it plays (less the output's delay) */
+/* the movie time to show: the HD sound's clock while it plays (less the
+   output's delay), else the game's frame time and the time since the game
+   showed it (up to its next frame), so the picture runs at the mp4's rate
+   and not only at the game's */
+static double hd_want(void) {
+  double want = H.want, el = now_s() - H.frame_at;
+  if (el > 0) want += el < H.frame_s ? el : H.frame_s;
   pthread_mutex_lock(&g_amu);
   if (g_adec && g_adec == H.cur && H.cur->aligned) want = H.cur->at - 0.03;
   pthread_mutex_unlock(&g_amu);
-  int ok = H.ref_ok && w == 640 && h == 480 && upload(ren, H.cur, want, &g_movie_pic);
-  if (ok) {
-    if (!H.ovl) {
-      H.ovl = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 640, 480);
-      if (H.ovl) SDL_SetTextureBlendMode(H.ovl, 1);   /* SDL_BLENDMODE_BLEND */
-    }
+  return want;
+}
+
+/* the screen the game last presented (its DIB: the same memory throughout) */
+static const u8 *g_bits;
+static int g_bw, g_bh, g_bpitch;
+static void *g_ren;
+static pthread_t g_game_thread;
+static int g_game_thread_set;
+
+/* draw the HD picture with the game's drawing over it; fresh: the game has
+   just presented (the overlay is computed again) */
+static int hd_draw(void *ren, const u8 *bits, int w, int h, int pitch, const u32 *lut, int fresh) {
+  int have = H.ref_ok && w == 640 && h == 480 && H.cur && !H.cur->failed;
+  if (!have) return 0;
+  int got = upload(ren, H.cur, hd_want(), &g_movie_pic);
+  static int seen;
+  if (got) { H.pic_ok = 1; if (g_movie_pic.n != seen) { seen = g_movie_pic.n; H.n_new++; } }
+  else if (fresh) H.n_held++;
+  /* no frame of this branch decoded yet (it has just been opened): the last
+     picture stays (between branches) or the screen is black (at the start),
+     for up to 2 s, rather than the game's own picture flashing up first */
+  else if (now_s() - H.cur->opened > 2.0) return 0;
+  else if (!fresh) return 1;   /* (a redraw: nothing new) */
+  if (!H.ovl) {
+    H.ovl = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 640, 480);
+    if (H.ovl) SDL_SetTextureBlendMode(H.ovl, 1);   /* SDL_BLENDMODE_BLEND */
+  }
+  if (fresh && H.ovl) {
     /* the game's own drawing over the movie, everything else transparent */
     for (int y = 0; y < 480; y++) {
       const u8 *s = bits + (pitch < 0 ? (h - 1 - y) * -pitch : y * pitch);
@@ -652,6 +743,10 @@ int sa_hd_present(void *ren, const u8 *bits, int w, int h, int pitch, const u32 
       u32 *o = H.ovl_px + y * 640;
       for (int x = 0; x < 640; x++) o[x] = s[x] != r[x] ? lut[s[x]] : 0;
     }
+    SDL_UpdateTexture(H.ovl, 0, H.ovl_px, 640 * 4);
+  }
+  SDL_RenderClear(ren);
+  if (H.pic_ok && g_movie_pic.tex) {
     /* the picture's brightness follows the palette (the end fade) */
     int sum = 0;
     for (int i = 0; i < 256; i++) sum += (lut[i] & 0xff) + (lut[i] >> 8 & 0xff) + (lut[i] >> 16 & 0xff);
@@ -659,19 +754,58 @@ int sa_hd_present(void *ren, const u8 *bits, int w, int h, int pitch, const u32 
     if (sum > peak || H.last_frame == 1) peak = sum;
     int mod = peak ? sum * 255 / peak : 255;
     SDL_SetTextureColorMod(g_movie_pic.tex, mod, mod, mod);
-    /* 16:9 across the movie's width, centred on its rectangle */
-    int dh = H.rw * 9 / 16;
-    SDL_Rect dst = {H.rx, H.ry + H.rh / 2 - dh / 2, H.rw, dh};
-    SDL_RenderClear(ren);
+    /* the picture across the whole output (not the game's 4:3 area: no bars
+       at the sides on a wide screen), in its own aspect, centred; on an
+       output wider than the picture, as high as the output */
+    int ow = 0, oh = 0;
+    SDL_RenderSetLogicalSize(ren, 0, 0);   /* (output pixels for the picture) */
+    SDL_GetRendererOutputSize(ren, &ow, &oh);
+    int pw = ow, ph = (int)((long)ow * g_movie_pic.th / g_movie_pic.tw);
+    if (ph > oh) { ph = oh; pw = (int)((long)oh * g_movie_pic.tw / g_movie_pic.th); }
+    SDL_Rect dst = {(ow - pw) / 2, (oh - ph) / 2, pw, ph};
     SDL_RenderCopy(ren, g_movie_pic.tex, 0, &dst);
-    if (H.ovl) {
-      SDL_UpdateTexture(H.ovl, 0, H.ovl_px, 640 * 4);
-      SDL_RenderCopy(ren, H.ovl, 0, 0);
-    }
-    SDL_RenderPresent(ren);
+    SDL_RenderSetLogicalSize(ren, 640, 480);   /* (the game's drawing, and the mouse, in 640x480 again) */
   }
+  if (H.ovl) SDL_RenderCopy(ren, H.ovl, 0, 0);
+  SDL_RenderPresent(ren);
+  return 1;
+}
+
+/* video.c: draw the screen with the HD frame; 0 = not now (draw as usual).
+   bits: 8-bit rows (pitch < 0: bottom-up); lut: ARGB per colour. */
+int sa_hd_present(void *ren, const u8 *bits, int w, int h, int pitch, const u32 *lut) {
+  memcpy(g_lut, lut, sizeof g_lut);
+  g_bits = bits; g_bw = w; g_bh = h; g_bpitch = pitch; g_ren = ren;
+  if (!g_game_thread_set) { g_game_thread = pthread_self(); g_game_thread_set = 1; }
+  if (!H.on || !H.active) { H.shown_hd = 0; return 0; }
+  pthread_mutex_lock(&H.mu);
+  int ok = hd_draw(ren, bits, w, h, pitch, lut, 1);
+  H.shown_hd = ok;
+  if (!ok && H.cur && ++H.n_low <= 4 && getenv("WC3SA_HDLOG"))
+    sa_log("hd game picture %s: ref %d frame %d %dx%d failed %d opened %.2f s ago\n", H.name, H.ref_ok, H.last_frame, w, h, H.cur->failed, now_s() - H.cur->opened);
   pthread_mutex_unlock(&H.mu);
   return ok;
+}
+
+/* between the game's frames (while it waits for its next one: the sound
+   position polls, Sleep): the next HD frame when it is due. On the game's
+   thread only (it owns the renderer). */
+void sa_hd_tick(void) {
+  if (!H.on || !H.active || !H.shown_hd || !g_game_thread_set || !pthread_equal(pthread_self(), g_game_thread)) return;
+  static double last;
+  double t = now_s();
+  if (t - last < 0.004) return;   /* (the polls come thousands of times a second) */
+  last = t;
+  pthread_mutex_lock(&H.mu);
+  Dec *d = H.cur;
+  if (d && !d->failed && H.pic_ok && g_movie_pic.shown == d) {
+    double want = hd_want();
+    pthread_mutex_lock(&d->mu);
+    int due = d->qn && d->qt[d->qh] <= want + 0.001;
+    pthread_mutex_unlock(&d->mu);
+    if (due) hd_draw(g_ren, g_bits, g_bw, g_bh, g_bpitch, g_lut, 0);
+  }
+  pthread_mutex_unlock(&H.mu);
 }
 
 /* video.c, after drawing the screen: the HD comm clip over the VDU where

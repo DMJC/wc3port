@@ -551,7 +551,7 @@ static s32 wp_decode(WavePlayer *w, u32 h) {                                    
       h = (h + 1) & 1;
       if (!wp_fill(w, h)) return 0;
     }
-    u8 *dst, *src;
+    u8 *dst, *P32 src;   /* (src: the stream writes 4 bytes) */
     s32 n = w->block ? w->block : (s32)(w->ring_size >> 1);
     if (!ring_reserve(w, &dst, n)) return 1;
     StreamHandler *st = w->stream;

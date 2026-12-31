@@ -207,7 +207,16 @@ void __thiscall Gump_DispatchToTree(u8 *g, u32 *ev, u32 flags) {
 u8 *__cdecl Gump_AddKeyFilter(u8 *g, ...) {
   __builtin_va_list ap;
   __builtin_va_start(ap, g);
+#if defined(__x86_64__)
+  u32 keys[64];   /* (the keys read as arguments: a 64-bit va_list is no pointer into the stack) */
+  {
+    int k = 0;
+    do keys[k] = (u32)__builtin_va_arg(ap, s32); while (keys[k] && ++k < 63);
+    keys[63] = 0;
+  }
+#else
   u32 *keys = (u32 *)ap;   /* (the keys in place on the stack) */
+#endif
   s32 n = 0;
   if (keys[0]) while (keys[++n]) {}
   if (!n) {

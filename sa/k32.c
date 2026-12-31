@@ -254,7 +254,8 @@ SA_WINAPI BOOL k_CloseHandle(HANDLE h) {
   p->kind = H_FREE;
   return 1;
 }
-SA_WINAPI void k_Sleep(DWORD ms) { if (ms) SDL_Delay(ms); else sched_yield(); }
+void sa_hd_tick(void);
+SA_WINAPI void k_Sleep(DWORD ms) { sa_hd_tick(); if (ms) SDL_Delay(ms); else sched_yield(); }
 
 /* critical sections: a recursive mutex, its pointer in the struct's first word */
 SA_WINAPI void k_InitializeCriticalSection(u32 *cs) {

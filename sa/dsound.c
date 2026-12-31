@@ -128,7 +128,9 @@ static SA_WINAPI s32 dsb_GetCaps(Dsb *b, u32 *caps) {
   caps[0] = sz; caps[1] = b->primary ? 1 : 0xc0; caps[2] = b->d ? b->d->size : 0;
   return 0;
 }
+void sa_hd_tick(void);
 static SA_WINAPI s32 dsb_GetCurrentPosition(Dsb *b, u32 *play, u32 *write) {
+  sa_hd_tick();   /* (the movie loop polls this while it waits: the HD picture keeps its own rate) */
   lock();
   u32 p = b->frame * b->align, size = b->d ? b->d->size : 0;
   unlock();

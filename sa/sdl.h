@@ -75,6 +75,7 @@ typedef struct { s32 x, y, w, h; } SDL_Rect;
   X(SDL_GetWindowSize, void, (void *, int *, int *)) \
   X(SDL_CreateRenderer, void *, (void *, int, u32)) \
   X(SDL_RenderSetLogicalSize, int, (void *, int, int)) \
+  X(SDL_GetRendererOutputSize, int, (void *, int *, int *)) \
   X(SDL_CreateTexture, void *, (void *, u32, int, int, int)) \
   X(SDL_UpdateTexture, int, (void *, const SDL_Rect *, const void *, int)) \
   X(SDL_RenderClear, int, (void *)) \
