@@ -22,8 +22,8 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(p) (*(void ***)(p))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(p) (*(void *P32 *P32 *)(p))
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
 #define crt_rand ORIG(0x00491050, s32(__cdecl *)(void))
@@ -62,8 +62,8 @@
 #define ShipInput_Clear_ ORIG(0x00410440, void(__fastcall *)(u8 *))
 
 #define g_FrameTime GLOBAL(0x004ab280, s32)
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
-#define g_Terrain GLOBAL(0x004a2708, u8 *)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
+#define g_Terrain GLOBAL(0x004a2708, u8 *P32)
 #define g_FrameCount GLOBAL(0x004a26f0, s32)
 #define g_DetailLocked GLOBAL(0x004a3524, u8)   /* also skips damage effects on the controls */
 #define g_ControlsDamaged GLOBAL(0x004abb64, s32)
@@ -562,6 +562,7 @@ const Hook dynamics_hooks[] = {
   {0x004104b0, (void *)ShipInput_SteerToward, "ShipInput_SteerToward"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test: every routine against the original on random ships,
    with recorders for rand, the random spin, the terrain height, file
    reads, allocation and the appearance's moved mark */
@@ -626,7 +627,7 @@ static void d_build(DSide *S, int capital) {
   for (int o = 0xc; o <= 0x14; o += 4) I32(in, o) = drnd(-0x20, 0x20);
   for (int o = 0x18; o <= 0x20; o += 4) I32(in, o) = drnd(-0x4000, 0x4000);
   PTR(sh, 0x20) = drnd(0, 3) ? S->appr : 0;
-  *(void ***)S->appr = g_dapprvt;
+  *(void *P32 *P32 *)S->appr = g_dapprvt;
   I32(sh, 0x28) = drnd(-0x100000, 0x100000); I32(sh, 0x2c) = drnd(-0x100000, 0x100000); I32(sh, 0x30) = drnd(0, 0x700000);
   for (int o = 0x34; o < 0x58; o += 4) I32(sh, o) = drnd(-0x100, 0x100);
   if (!I32(sh, 0x34) && !I32(sh, 0x38) && !I32(sh, 0x3c)) I32(sh, 0x34) = 0x100;
@@ -769,3 +770,6 @@ static int t_dynamics(void) {
   return bad;
 }
 const Test dynamics_tests[] = {{"dynamics", t_dynamics}, {0}};
+#else
+const Test dynamics_tests[] = {{0}};
+#endif

@@ -14,8 +14,8 @@
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define I16(p, o) (*(s16 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(p) (*(void ***)(p))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(p) (*(void *P32 *P32 *)(p))
 #define FixedMul_ ORIG(0x0046eacf, s32(__cdecl *)(s32, s32))
 #define FixedDiv_ ORIG(0x0046eabc, s32(__cdecl *)(s32, s32))
 #define ApproxLen ORIG(0x0046f320, s32(__cdecl *)(s32, s32, s32))
@@ -108,7 +108,7 @@ u8 __fastcall CameraBase_Activate(u8 *c) {
 /* 0048d1e0: vt[2] when active */
 u32 __fastcall CameraBase_Deactivate(u8 *c) { return U8(c, 0x79) ? ((VFn0)VT(c)[2])(c) : 0; }
 /* 0048d1b0 */
-u32 __fastcall Camera_dtor(u8 *c) { VT(c) = (void **)0x0049bf98; return ORIG(0x0048d1e0, u32(__fastcall *)(u8 *))(c); }
+u32 __fastcall Camera_dtor(u8 *c) { VT(c) = (void *P32 *)0x0049bf98; return ORIG(0x0048d1e0, u32(__fastcall *)(u8 *))(c); }
 /* 0048cf80 */
 void __cdecl View_SetDefaultAspect(void) { g_Aspect = 0xd5; }
 /* 0048cfa0 / 0048cfb0 */
@@ -210,6 +210,7 @@ const Hook camera_hooks[] = {
   {0x0048ce60, (void *)CameraManager_dtor, "CameraManager_dtor"}, {0x0048ce40, (void *)CameraManager_DeletingDtor, "CameraManager_DeletingDtor"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- tests */
 static s32 fr(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
 #define CSZ 0x98
@@ -345,3 +346,6 @@ static int t_cammgr(void) {
   return bad;
 }
 const Test camera_tests[] = {{"camera", t_camera}, {"camera manager", t_cammgr}, {0}};
+#else
+const Test camera_tests[] = {{0}};
+#endif

@@ -5,7 +5,7 @@ typedef struct {
   u32 addr;            /* 0: not redirected (use g_trace_thunks[i] as a pointer) */
   u8 nargs, thiscall, cdecl_;
   s32 ret, edx;
-  s32 (*fn)(u32 ecx, const u32 *args);   /* optional: computes the return value */
+  s32 (*P32 fn)(u32 ecx, const u32 *args);   /* optional: computes the return value */
 } TraceDef;
 typedef struct { u32 id, ecx, a[6]; } TraceRec;
 extern void *g_trace_thunks[TRACE_MAX];

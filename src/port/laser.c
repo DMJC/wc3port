@@ -16,8 +16,8 @@
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U16(p, o) (*(u16 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(p) (*(void ***)(p))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(p) (*(void *P32 *P32 *)(p))
 
 #define VIEW_W GLOBAL(0x004b354c, s16)
 #define VIEW_H GLOBAL(0x004b354e, s16)
@@ -28,8 +28,8 @@
 #define VIEW_POS (&GLOBAL(0x004b355c, s32))
 #define VIEW_ORIENT (&GLOBAL(0x004b3568, s32))
 #define g_PalBase GLOBAL(0x004b369c, s32)
-#define g_VertexCacheEntries GLOBAL(0x004b35e4, u8 *)
-#define g_RenderList GLOBAL(0x004a5a48, u8 *)
+#define g_VertexCacheEntries GLOBAL(0x004b35e4, u8 *P32)
+#define g_RenderList GLOBAL(0x004a5a48, u8 *P32)
 #define g_FacesDrawn GLOBAL(0x004a7f90, s32)
 #define g_SortDepth GLOBAL(0x004a7f9c, s32)
 #define g_LaserInfo ((u8 *)0x004ab3c8)
@@ -223,6 +223,7 @@ const Hook laser_hooks[] = {
   {0x004282e0, (void *)LaserApprInst_Animate, "LaserApprInst_Animate"}, {0x00428160, (void *)LaserApprInst_Animate, "ApprInst_Animate"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- tests (early) */
 #include "trace.h"
 static s32 fr(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
@@ -377,3 +378,6 @@ static int t_lproj(void) {
   return bad;
 }
 const Test laser_tests[] = {{"LaserApprInst_Draw", t_laser}, {"laser methods", t_laserm}, {"laser projection", t_lproj}, {0}};
+#else
+const Test laser_tests[] = {{0}};
+#endif

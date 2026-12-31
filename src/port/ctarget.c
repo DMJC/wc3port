@@ -14,8 +14,8 @@
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define I16(p, o) (*(s16 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(o, off, T) ((T)((*(void ***)(o))[(off) / 4]))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(o, off, T) ((T)((*(void *P32 *P32 *)(o))[(off) / 4]))
 
 #define File_ReadLong ORIG(0x00483e70, s32(__fastcall *)(u8 *))
 #define Shape_Draw ORIG(0x00471714, void(__cdecl *)(u8 *, u8 *, s32, s32, s32))
@@ -27,21 +27,21 @@
 #define Vec3_Length ORIG(0x0046d4c0, s32 *(__thiscall *)(s32 *, s32 *))
 #define Int_MulDiv ORIG(0x0046eade, s32(__cdecl *)(s32, s32, s32))
 #define NavRoute_GetSpotPosition ORIG(0x00469270, u8(__thiscall *)(u8 *, s32 *))
-#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 **))
+#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 *P32 *))
 #define Sound_Play ORIG(0x00438f60, void(__thiscall *)(u8 *, u32, s32, s32, s32))
 #define Sound_StopChannel ORIG(0x004390c0, void(__thiscall *)(u8 *, u32, s32))
 #define Sound_IsPlaying ORIG(0x004391b0, u8(__thiscall *)(u8 *, u32))
 #define FighterWeapons_InTargetCone ORIG(0x0040ce20, u8(__thiscall *)(u8 *, u8 *))
 #define Comms_Queue ORIG(0x00431c70, void(__cdecl *)(u8 *, u8 *, s32))
 
-#define g_Screen GLOBAL(0x0049f97c, u8 *)
-#define g_CommVideoOn GLOBAL(0x004a3358, u8 **)
-#define g_CommSpeaker GLOBAL(0x004a3350, u8 *)
-#define g_CockpitShapes GLOBAL(0x004a2208, u8 **)
+#define g_Screen GLOBAL(0x0049f97c, u8 *P32)
+#define g_CommVideoOn GLOBAL(0x004a3358, u8 *P32 *P32)
+#define g_CommSpeaker GLOBAL(0x004a3350, u8 *P32)
+#define g_CockpitShapes GLOBAL(0x004a2208, u8 *P32 *P32)
 #define g_SoundVolume GLOBAL(0x004a3a84, s32)
-#define g_Mission GLOBAL(0x004a41ac, u8 *)
+#define g_Mission GLOBAL(0x004a41ac, u8 *P32)
 #define g_Sound ((u8 *)0x004a9580)
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
 #define g_BoxX1 GLOBAL(0x004b185c, s32)
 #define g_BoxX GLOBAL(0x004b1860, s32)
 #define g_BoxY GLOBAL(0x004b1864, s32)
@@ -293,7 +293,7 @@ boxes:;
   u8 subon = 0, tgton = U8(ws, 0x70);
   if (sub) subon = U8(ws, 0x71);
   if (U8(PTR(c, 0x50), 0x82)) {   /* missiles locked on the player */
-    u8 *it = 0;
+    u8 *P32 it = 0;
     for (;;) {
       if (it && PTR(it, 0x10)) it = PTR(it, 0x10);
       else if (!ObjectList_Next(g_Objects, &it)) break;
@@ -392,6 +392,7 @@ const Hook ctarget_hooks[] = {
   {0, 0, 0}
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: a target display over a fake cockpit, ship, weapons and a
    pool of objects (the first three always typed: target, sub-target,
    comm speaker candidates) */
@@ -417,7 +418,7 @@ static s32 ct_muldiv(u32 ecx, const u32 *a) { return (s32)(cth(50 + ((a[0] ^ a[2
 static s32 ct_nav(u32 ecx, const u32 *a) { s32 *v = (s32 *)a[0]; for (int i = 0; i < 3; i++) v[i] = cts(60 + i, -0x40000, 0x40000); return cts(63, 0, 3) != 0; }
 static s32 ct_next(u32 ecx, const u32 *a) {
   if (g_ct_nx++ >= 6 || !cts(70 + g_ct_nx, 0, 5)) return 0;
-  *(u8 **)a[0] = ctpool(cts(80 + g_ct_nx, 0, 4));
+  *(u8 *P32 *)a[0] = ctpool(cts(80 + g_ct_nx, 0, 4));
   return 1;
 }
 static s32 ct_vtype(u32 ecx, const u32 *a) { return I32(ecx, 0xd8); }   /* the test's type pointer (0: not valid) */
@@ -519,3 +520,6 @@ static int t_ctarget(void) {
   return bad;
 }
 const Test ctarget_tests[] = {{"cockpit target", t_ctarget}, {0}};
+#else
+const Test ctarget_tests[] = {{0}};
+#endif

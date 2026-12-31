@@ -16,9 +16,9 @@
 #define PLAYER_KILLS GLOBAL(0x004a9b34, s32)
 #define PLAYER_ACES GLOBAL(0x004a9a98, s32)
 #define SHIP_COUNT GLOBAL(0x004a9ae0, s32)
-#define SHIPS GLOBAL(0x004a9ae4, u8 *)
+#define SHIPS GLOBAL(0x004a9ae4, u8 *P32)
 #define ARMORY_COUNT GLOBAL(0x004a9adc, s32)
-#define ARMORY GLOBAL(0x004a9b30, u8 *)
+#define ARMORY GLOBAL(0x004a9b30, u8 *P32)
 #define SCENE_NO GLOBAL(0x004a3584, s32)
 #define FLAGS_OBJ ((u8 *)0x004a9ad0)
 #define SRC_GD ((const char *)0x0049faec)
@@ -99,7 +99,13 @@ void __cdecl Pilot_AddKills(s32 i, s32 k, s32 a) {
 /* (s32)(n * the float at c), as the original's x87 code and _ftol */
 static s32 ftol_mul(s32 n, u32 c) {
   s32 r;
+#if defined(__x86_64__)   /* (the same x87 operations; fisttp truncates as _ftol) */
+  s64 q;
+  __asm__ volatile("fildl %1\n\tfmuls (%2)\n\tfisttpll %0" : "=m"(q) : "m"(n), "r"((u8 *)(u64)c) : "memory");
+  r = (s32)q;
+#else
   __asm__ volatile("fildl %1\n\tfmuls (%2)\n\tcalll *%3" : "=a"(r) : "m"(n), "r"(c), "r"(0x00491110) : "edx", "memory", "cc");
+#endif
   return r;
 }
 /* 00407a40: the wingmen's share of the kills (not pilot `except`, nor the
@@ -162,22 +168,22 @@ u8 *__cdecl Armory_GetEntry(s32 i) { return i >= 0 && i < ARMORY_COUNT ? ARMORY 
 /* ---- FlagSet: +0 bits, +4 bytes, +8 the bytes */
 /* 0046c750 */
 void __thiscall FlagSet_Alloc(u8 *f, s32 n) {
-  if (*(u8 **)(f + 8)) { Mem_Free(*(u8 **)(f + 8)); *(u8 **)(f + 8) = 0; }
+  if (*(u8 *P32 *)(f + 8)) { Mem_Free(*(u8 *P32 *)(f + 8)); *(u8 *P32 *)(f + 8) = 0; }
   I32(f, 0) = n;
   I32(f, 4) = n % 8 > 0 ? n / 8 + 1 : n / 8;
-  *(u8 **)(f + 8) = Mem_Alloc((u32)I32(f, 4));
+  *(u8 *P32 *)(f + 8) = Mem_Alloc((u32)I32(f, 4));
   X_FlagSetAll(f, 0);
 }
 /* 0046c730 */
 u8 *__thiscall FlagSet_ctor(u8 *f, s32 n) {
-  *(u8 **)(f + 8) = 0;
+  *(u8 *P32 *)(f + 8) = 0;
   X_FlagAlloc(f, n);
   return f;
 }
 /* 0046c7e0: (clearing a bit clears its whole byte, as the original) */
 void __thiscall FlagSet_SetBit(u8 *f, s32 i, s32 v) {
   if (i < 0 || I32(f, 0) <= i) FatalError((const char *)0x004a5954, (const char *)0x004a5988, 0x52);
-  u8 *b = *(u8 **)(f + 8) + i / 8;
+  u8 *b = *(u8 *P32 *)(f + 8) + i / 8;
   u32 sh = (u32)(i % 8) & 31;
   if (v) *b |= (u8)(1u << sh);
   else *b &= (u8)(0u << sh);
@@ -185,12 +191,12 @@ void __thiscall FlagSet_SetBit(u8 *f, s32 i, s32 v) {
 /* 0046c850: the bit's value in place (not 0 / 1) */
 s32 __thiscall FlagSet_GetBit(u8 *f, s32 i) {
   if (i < 0 || I32(f, 0) <= i) FatalError((const char *)0x004a59a8, (const char *)0x004a5988, 0x68);
-  s32 c = (s8)(*(u8 **)(f + 8))[i / 8];
+  s32 c = (s8)(*(u8 *P32 *)(f + 8))[i / 8];
   return c & (s32)(1u << ((u32)(i % 8) & 31));
 }
 /* 0046c8b0 */
 void __thiscall FlagSet_SetAll(u8 *f, s32 v) {
-  for (s32 i = 0; i < I32(f, 4); i++) (*(u8 **)(f + 8))[i] = v ? 0xff : 0;
+  for (s32 i = 0; i < I32(f, 4); i++) (*(u8 *P32 *)(f + 8))[i] = v ? 0xff : 0;
 }
 
 /* ---- Hardpoint (0x20): +4 capacity, +8 weapon (-1 none), +c count,
@@ -240,14 +246,14 @@ u8 *__fastcall LoadoutShip_ctor(u8 *s) {
 }
 /* 00460af0: (the pointers are left as they are) */
 void __fastcall LoadoutShip_Free(u8 *s) {
-  u8 *hp = *(u8 **)(s + 8);
+  u8 *hp = *(u8 *P32 *)(s + 8);
   if (hp) {
     s32 n = *(s32 *)(hp - 4);
     for (s32 i = n - 1; i >= 0; i--) Hardpoint_dtor(hp + i * 0x20);
     op_delete(hp - 4);
   }
-  if (*(u8 **)(s + 0x18)) Mem_Free(*(u8 **)(s + 0x18));
-  if (*(u8 **)(s + 0x1c)) Mem_Free(*(u8 **)(s + 0x1c));
+  if (*(u8 *P32 *)(s + 0x18)) Mem_Free(*(u8 *P32 *)(s + 0x18));
+  if (*(u8 *P32 *)(s + 0x1c)) Mem_Free(*(u8 *P32 *)(s + 0x1c));
 }
 /* 00460a30 */
 void __thiscall LoadoutShip_Init(u8 *s, s32 nhp, s32 len, s32 nsub) {
@@ -257,26 +263,26 @@ void __thiscall LoadoutShip_Init(u8 *s, s32 nhp, s32 len, s32 nsub) {
   if (a) {
     *(s32 *)a = nhp;
     for (s32 k = 0; k < nhp; k++) X_HardpointCtor(a + 4 + k * 0x20);
-    *(u8 **)(s + 8) = a + 4;
-  } else *(u8 **)(s + 8) = 0;
+    *(u8 *P32 *)(s + 8) = a + 4;
+  } else *(u8 *P32 *)(s + 8) = 0;
   if (len <= 0) {
     I32(s, 0x1c) = 0; I32(s, 0x10) = 0; I32(s, 0x14) = 0; I32(s, 0x18) = 0;
   } else {
     I32(s, 0x10) = len + 1;
     I32(s, 0x14) = nsub;
-    *(u8 **)(s + 0x18) = Mem_Alloc((u32)len + 1);
-    *(u8 **)(s + 0x1c) = Mem_Alloc((u32)(I32(s, 0x14) * I32(s, 0x10)));
+    *(u8 *P32 *)(s + 0x18) = Mem_Alloc((u32)len + 1);
+    *(u8 *P32 *)(s + 0x1c) = Mem_Alloc((u32)(I32(s, 0x14) * I32(s, 0x10)));
   }
-  for (s32 i = 0; i < I32(s, 0x14); i++) (*(u8 **)(s + 0x1c))[I32(s, 0x10) * i] = 0;
+  for (s32 i = 0; i < I32(s, 0x14); i++) (*(u8 *P32 *)(s + 0x1c))[I32(s, 0x10) * i] = 0;
 }
 static u32 clamp_len(const char *t, s32 max) { u32 n = cstrlen(t) + 1; return (s32)n > max ? (u32)max : n; }
 /* 00460b50 */
-void __thiscall LoadoutShip_SetName(u8 *s, const char *t) { crt_strncpy(*(char **)(s + 0x18), t, clamp_len(t, I32(s, 0x10))); }
+void __thiscall LoadoutShip_SetName(u8 *s, const char *t) { crt_strncpy(*(char *P32 *)(s + 0x18), t, clamp_len(t, I32(s, 0x10))); }
 /* 00460b90 */
 void __thiscall LoadoutShip_SetSubLine(u8 *s, s32 k, const char *t) {
   if (k < 0 || I32(s, 0x14) <= k) return;
   u32 n = clamp_len(t, I32(s, 0x10));
-  crt_strncpy(*(char **)(s + 0x1c) + k * I32(s, 0x10), t, n);
+  crt_strncpy(*(char *P32 *)(s + 0x1c) + k * I32(s, 0x10), t, n);
 }
 /* the 9-byte object name */
 static void set_object(u8 *dst, const char *t) {
@@ -288,7 +294,7 @@ static void set_object(u8 *dst, const char *t) {
 void __thiscall LoadoutShip_SetObject(u8 *s, const char *t) { set_object(s + 0x20, t); }
 /* 00460c30 */
 char *__thiscall LoadoutShip_GetSubLine(u8 *s, s32 k) {
-  return k >= 0 && I32(s, 0x14) > k ? *(char **)(s + 0x1c) + I32(s, 0x10) * k : 0;
+  return k >= 0 && I32(s, 0x14) > k ? *(char *P32 *)(s + 0x1c) + I32(s, 0x10) * k : 0;
 }
 
 /* ---- ArmoryItem (0x24): +0 mask, +4 available, +8 name length,
@@ -302,8 +308,8 @@ u8 *__fastcall ArmoryItem_ctor(u8 *a) {
 }
 /* 00460d00 */
 void __fastcall ArmoryItem_Free(u8 *a) {
-  if (*(u8 **)(a + 0x10)) Mem_Free(*(u8 **)(a + 0x10));
-  if (*(u8 **)(a + 0x14)) Mem_Free(*(u8 **)(a + 0x14));
+  if (*(u8 *P32 *)(a + 0x10)) Mem_Free(*(u8 *P32 *)(a + 0x10));
+  if (*(u8 *P32 *)(a + 0x14)) Mem_Free(*(u8 *P32 *)(a + 0x14));
 }
 /* 00460c80 */
 void __thiscall ArmoryItem_Init(u8 *a, s32 len, s32 nsub) {
@@ -313,24 +319,24 @@ void __thiscall ArmoryItem_Init(u8 *a, s32 len, s32 nsub) {
   } else {
     I32(a, 8) = len + 1;
     I32(a, 0xc) = nsub;
-    *(u8 **)(a + 0x10) = Mem_Alloc((u32)len + 1);
-    *(u8 **)(a + 0x14) = Mem_Alloc((u32)(I32(a, 8) * I32(a, 0xc)));
+    *(u8 *P32 *)(a + 0x10) = Mem_Alloc((u32)len + 1);
+    *(u8 *P32 *)(a + 0x14) = Mem_Alloc((u32)(I32(a, 8) * I32(a, 0xc)));
   }
-  for (s32 i = 0; i < I32(a, 0xc); i++) (*(u8 **)(a + 0x14))[I32(a, 8) * i] = 0;
+  for (s32 i = 0; i < I32(a, 0xc); i++) (*(u8 *P32 *)(a + 0x14))[I32(a, 8) * i] = 0;
 }
 /* 00460d30 */
-void __thiscall ArmoryItem_SetName(u8 *a, const char *t) { crt_strncpy(*(char **)(a + 0x10), t, clamp_len(t, I32(a, 8))); }
+void __thiscall ArmoryItem_SetName(u8 *a, const char *t) { crt_strncpy(*(char *P32 *)(a + 0x10), t, clamp_len(t, I32(a, 8))); }
 /* 00460d70 */
 void __thiscall ArmoryItem_SetSubLine(u8 *a, s32 k, const char *t) {
   if (k < 0 || I32(a, 0xc) <= k) return;
   u32 n = clamp_len(t, I32(a, 8));
-  crt_strncpy(*(char **)(a + 0x14) + k * I32(a, 8), t, n);
+  crt_strncpy(*(char *P32 *)(a + 0x14) + k * I32(a, 8), t, n);
 }
 /* 00460dc0 */
 void __thiscall ArmoryItem_SetObject(u8 *a, const char *t) { set_object(a + 0x18, t); }
 /* 00460e10 */
 char *__thiscall ArmoryItem_GetSubLine(u8 *a, s32 k) {
-  return k >= 0 && I32(a, 0xc) > k ? *(char **)(a + 0x14) + I32(a, 8) * k : 0;
+  return k >= 0 && I32(a, 0xc) > k ? *(char *P32 *)(a + 0x14) + I32(a, 8) * k : 0;
 }
 
 /* ---- Cargo: a space object riding on another (+74, an ObjRef) with an
@@ -346,13 +352,13 @@ void __thiscall Cargo_Init(u8 *c, s32 kind) { X_CargoReset(c); I32(c, 0x24) = ki
 /* 00408650: the orientation and position from the carrier's (al = 1) */
 u32 __fastcall Cargo_Update(u8 *c) {
   u8 *m = c + 0x34;
-  Matrix3_Copy(m, *(u8 **)(c + 0x74) + 0x34);
+  Matrix3_Copy(m, *(u8 *P32 *)(c + 0x74) + 0x34);
   Matrix3_Pitch(m, c + 0x7c);
   Matrix3_Yaw(m, c + 0x80);
   Matrix3_Roll(m, c + 0x84);
   s32 v[3] = {I32(c, 0x8c), I32(c, 0x90), I32(c, 0x94)};
-  u32 r = Vec3_MulMatrixT(v, *(u8 **)(c + 0x74) + 0x34);
-  u8 *p = *(u8 **)(c + 0x74) + 0x28;
+  u32 r = Vec3_MulMatrixT(v, *(u8 *P32 *)(c + 0x74) + 0x34);
+  u8 *p = *(u8 *P32 *)(c + 0x74) + 0x28;
   s32 x = I32(p, 0) + v[0], y = I32(p, 4) + v[1], z = I32(p, 8) + v[2];
   I32(c, 0x28) = x; I32(c, 0x2c) = y; I32(c, 0x30) = z;
   return (r & ~0xffu) | 1;
@@ -428,6 +434,7 @@ const Hook gamedata_hooks[] = {
   {0x00408740, (void *)Cargo_dtor, "Cargo_dtor"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: every hook against the original on the same random state */
 static u32 g_gd_seed, g_gd_fold, g_gd_npool;
 static u8 g_gd_pool[10][0x200], g_gd_obj[0x100], g_gd_par[0x60];
@@ -477,21 +484,21 @@ static void gd_object(int kind) {
   u8 *o = g_gd_obj;
   for (u32 i = 0; i < sizeof g_gd_obj; i += 4) *(u32 *)(o + i) = gd_rand() & 1 ? (u32)gd_r(-3, 12) : gd_word();
   for (int k = 0; k < 10; k++) for (int i = 0; i < 0x200; i++) g_gd_pool[k][i] = (u8)(gd_rand() & 3 ? 'a' + gd_r(0, 25) : 0);
-  if (kind == 1) { I32(o, 0) = gd_r(0, 80); I32(o, 4) = gd_r(0, 12); *(u8 **)(o + 8) = g_gd_pool[9]; }
+  if (kind == 1) { I32(o, 0) = gd_r(0, 80); I32(o, 4) = gd_r(0, 12); *(u8 *P32 *)(o + 8) = g_gd_pool[9]; }
   else if (kind == 2) { I32(o, 4) = gd_r(0, 8); I32(o, 8) = gd_rand() & 3 ? gd_r(0, 9) : -1; I32(o, 0xc) = gd_r(-1, 9); I32(o, 0x1c) = !(gd_rand() & 3); }
   else if (kind == 3) {
-    *(u8 **)(o + 8) = gd_rand() & 3 ? g_gd_pool[8] + 4 : 0; *(s32 *)g_gd_pool[8] = gd_r(0, 6);
+    *(u8 *P32 *)(o + 8) = gd_rand() & 3 ? g_gd_pool[8] + 4 : 0; *(s32 *)g_gd_pool[8] = gd_r(0, 6);
     I32(o, 0x10) = gd_r(0, 40); I32(o, 0x14) = gd_r(0, 8);
-    *(u8 **)(o + 0x18) = gd_rand() & 3 ? g_gd_pool[7] : 0; *(u8 **)(o + 0x1c) = gd_rand() & 3 ? g_gd_pool[6] : 0;
-    if (!*(u8 **)(o + 0x18)) I32(o, 0x10) = 0;
-    if (!*(u8 **)(o + 0x1c)) I32(o, 0x14) = 0;
+    *(u8 *P32 *)(o + 0x18) = gd_rand() & 3 ? g_gd_pool[7] : 0; *(u8 *P32 *)(o + 0x1c) = gd_rand() & 3 ? g_gd_pool[6] : 0;
+    if (!*(u8 *P32 *)(o + 0x18)) I32(o, 0x10) = 0;
+    if (!*(u8 *P32 *)(o + 0x1c)) I32(o, 0x14) = 0;
   } else if (kind == 4) {
     I32(o, 8) = gd_r(0, 40); I32(o, 0xc) = gd_r(0, 8);
-    *(u8 **)(o + 0x10) = gd_rand() & 3 ? g_gd_pool[7] : 0; *(u8 **)(o + 0x14) = gd_rand() & 3 ? g_gd_pool[6] : 0;
-    if (!*(u8 **)(o + 0x10)) I32(o, 8) = 0;
-    if (!*(u8 **)(o + 0x14)) I32(o, 0xc) = 0;
+    *(u8 *P32 *)(o + 0x10) = gd_rand() & 3 ? g_gd_pool[7] : 0; *(u8 *P32 *)(o + 0x14) = gd_rand() & 3 ? g_gd_pool[6] : 0;
+    if (!*(u8 *P32 *)(o + 0x10)) I32(o, 8) = 0;
+    if (!*(u8 *P32 *)(o + 0x14)) I32(o, 0xc) = 0;
   } else if (kind == 5) {
-    *(u8 **)(o + 0x74) = g_gd_par;
+    *(u8 *P32 *)(o + 0x74) = g_gd_par;
     for (int i = 0; i < 0x60; i += 4) *(s32 *)(g_gd_par + i) = gd_r(-100000, 100000);
   }
   int n = gd_r(0, 30);
@@ -549,7 +556,7 @@ static int t_gamedata(void) {
           r = ((u32(__cdecl *)(u32, u32, u32, u32))fn)(a0, a1, a2, a3);
           break;
         case 1:
-          if (x == 0x0046c730 || x == 0x0046c750) { a0 = (u32)gd_r(-9, 90); if (!(gd_rand() & 3)) *(u8 **)(o + 8) = 0; }
+          if (x == 0x0046c730 || x == 0x0046c750) { a0 = (u32)gd_r(-9, 90); if (!(gd_rand() & 3)) *(u8 *P32 *)(o + 8) = 0; }
           if (x == 0x0046c7e0) ((void(__thiscall *)(u8 *, u32, u32))fn)(o, a0, a1);
           else r = ((u32(__thiscall *)(u8 *, u32))fn)(o, a0);
           break;
@@ -583,3 +590,6 @@ static int t_gamedata(void) {
   return bad;
 }
 const Test gamedata_tests[] = {{"game data", t_gamedata}, {0}};
+#else
+const Test gamedata_tests[] = {{0}};
+#endif

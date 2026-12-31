@@ -17,8 +17,8 @@
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
 #define S8(p, o) (*(s8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(p) (*(void ***)(p))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(p) (*(void *P32 *P32 *)(p))
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
 #define crt_rand ORIG(0x00491050, s32(__cdecl *)(void))
@@ -28,7 +28,7 @@
 #define ObjRef_Set ORIG(0x0048cb40, void(__thiscall *)(u8 *, u8 *))
 #define ObjRef_dtor ORIG(0x0048cb20, void(__fastcall *)(u8 *))
 #define ObjectList_Count ORIG(0x004868a0, s32(__fastcall *)(u8 *))
-#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 **))
+#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 *P32 *))
 #define g_Objects ((u8 *)0x004b2540)
 #define Vec3_ApproxLength ORIG(0x0046f320, s32(__cdecl *)(s32, s32, s32))
 #define Vec3_Length ORIG(0x0046d4c0, s32 *(__thiscall *)(const s32 *, s32 *))
@@ -62,8 +62,8 @@
 #define FC_dtor ORIG(0x004639e0, void(__fastcall *)(u8 *))
 #define FCF_dtor ORIG(0x00462370, void(__fastcall *)(u8 *))
 #define g_FrameTime GLOBAL(0x004ab280, s32)
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
-#define g_Mission GLOBAL(0x004a41ac, u8 *)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
+#define g_Mission GLOBAL(0x004a41ac, u8 *P32)
 #define KIND_CAPITAL 0xbeef0003u
 #define VT_FCFACTORY 0x0049d3a8
 #define VT_FIGHTERCONTROL 0x0049d3b8
@@ -107,7 +107,7 @@ u8 *__thiscall FighterControlFactory_Create(u8 *f, u8 *ship) {
   u8 *in = op_new(0x24);
   if (in) ShipInput_ctor_(in);
   PTR(c, 0x7c8) = in;
-  *(u8 **)PTR(c, 0x7c8) = ship;
+  *(u8 *P32 *)PTR(c, 0x7c8) = ship;
   return c;
 }
 /* the blink timers at +0x68c: 3 = blink mask; +4 is bumped from whatever it held */
@@ -146,7 +146,7 @@ void __fastcall FighterControl_Think(u8 *c) {                                   
     ((void(__thiscall *)(u8 *, u8 *))VT(am)[3])(am, PTR(c, 0x7ac));
   }
   if (PTR(c, 0x640)) { update(PTR(c, 0x640)); return; }
-  void **p = (void **)(c + 0x718);
+  void *P32 *p = (void *P32 *)(c + 0x718);
   if (!*p) {
     crt_sprintf(g_ErrorMsg, (const char *)0x004a52ac, SHIP(c) + 4);
     FatalError(g_ErrorMsg);
@@ -226,7 +226,7 @@ u8 __fastcall FighterControl_ScanNearby(u8 *c) {                                
     return FC_AvoidObject(c, PTR(SHIP(c), 0x8c));
   }
   for (s32 i = 0; i < n; i++) {
-    u8 *it = cur, *o = cur ? PTR(cur, 0x10) : 0;
+    u8 *P32 it = cur, *o = cur ? PTR(cur, 0x10) : 0;
     if (!o) o = ObjectList_Next(g_Objects, &it);
     cur = o;
     if (!o) break;
@@ -352,13 +352,13 @@ void __thiscall FighterControl_LoadIntel(u8 *c, u8 *iff) {
   if (!Iff_Find(iff, 0x4c414f47, 0)) { crt_sprintf(g_ErrorMsg, (const char *)0x004a532c, iff); FatalError(g_ErrorMsg); }   /* GOAL */
   s32 n = I32(iff, 0x90), k = 0;
   if (n + 1 > 10) { crt_sprintf(g_ErrorMsg, (const char *)0x004a52fc, iff); FatalError(g_ErrorMsg); }
-  void **d = (void **)(c + 0x718);
+  void *P32 *d = (void *P32 *)(c + 0x718);
   for (; n > 0; n--) {
     u8 id = Iff_ReadByte(iff);
     if (id == 1) U8(c, 0x7c2) = 1;
     else { *d++ = FC_GetDecisionFunc(c, id); k++; }
   }
-  ((void **)(c + 0x718))[k] = 0;
+  ((void *P32 *)(c + 0x718))[k] = 0;
   skip_chunk(iff);
   if (Iff_Find(iff, 0x53534142, 0)) {   /* BASS */
     if (Iff_ReadByte(iff) == 1) U8(SHIP(c), 0x87) = 1;
@@ -775,6 +775,7 @@ const Hook fighter_hooks[] = {
   {0x00444470, (void *)FighterControl_Say, "FighterControl_Say"}, {0x00444540, (void *)FighterControl_FlyFormation, "FighterControl_FlyFormation"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test: against the original with recorded callees; the
    geometry (lead point, headings) runs for real */
 typedef struct {
@@ -802,7 +803,7 @@ static u8 *__cdecl fr_new(u32 n) {
 }
 static void __cdecl fr_delete(void *p) { flog(0x801); flog(foff(p)); }
 static s32 __cdecl fr_rand(void) { flog(0x802); return (s32)(fnext() & 0x7fff); }
-static void __thiscall fr_refset(u8 *r, u8 *o) { flog(0x807); flog(foff(r)); flog(foff(o)); *(u8 **)r = o; }
+static void __thiscall fr_refset(u8 *r, u8 *o) { flog(0x807); flog(foff(r)); flog(foff(o)); *(u8 *P32 *)r = o; }
 static void __fastcall fr_refdtor(u8 *r) { flog(0x808); flog(foff(r)); }
 static s32 __fastcall fr_count(u8 *l) { flog(0x810); flog(foff(l)); return (s32)(fnext() % 7); }
 static u8 *__thiscall fr_next(u8 *l, u8 **it) {
@@ -847,7 +848,7 @@ static void *g_vt_fobj[8] = {0, 0, 0, (void *)fv_alive, 0, 0, 0, (void *)fv_clas
 static s32 frnd(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
 #define Matrix3_Rotate ORIG(0x0046e750, void(__thiscall *)(u8 *, const s32 *, const s32 *, const s32 *))
 static void f_obj(FSide *S, u8 *x, u8 **pool) {
-  *(void ***)x = g_vt_fobj;
+  *(void *P32 *P32 *)x = g_vt_fobj;
   for (int k = 0; k < 3; k++) I32(x, 0x28 + 4 * k) = frnd(-0x800000, 0x800000);
   if (frnd(0, 1)) for (int k = 0; k < 3; k++) I32(x, 0x28 + 4 * k) = I32(S->ship, 0x28 + 4 * k) + frnd(-0x60000, 0x60000);
   if (x != S->ship && !frnd(0, 2)) {   /* exactly at a range threshold */
@@ -879,7 +880,7 @@ static void f_build(FSide *S, int op) {
   PTR(S->type, 0x28) = S->ttype; I32(S->ttype, 0x10) = frnd(0, 0x40000);
   for (int i = 0; i < 16; i++) {
     u8 *m = S->man[i];
-    *(void ***)m = g_vt_fman;
+    *(void *P32 *P32 *)m = g_vt_fman;
     PTR(m, 0x1c) = S->ctrl;
     static const u8 ids[8] = {0x17, 0xc, 7, 0xd, 0x20, 5, 0xb, 0};
     U8(m, 0x28) = ids[frnd(0, 7)];
@@ -908,7 +909,7 @@ static void f_build(FSide *S, int op) {
   I32(c, 0x5dc) = frnd(0, 4); I32(c, 0x5e0) = frnd(0, 4);
   U8(c, 0x714) = (u8)frnd(0, 20);
   PTR(c, 0x60c + 8) = S->holder; I32(c, 0x60c + 0xc) = frnd(0, 9) ? frnd(0x64, 0x78) : (s32)rng_next();
-  PTR(S->holder, 0x5a8) = frnd(0, 3) ? GLOBAL(0x004ab3c0, u8 *) : pool[frnd(0, 6)];
+  PTR(S->holder, 0x5a8) = frnd(0, 3) ? GLOBAL(0x004ab3c0, u8 *P32) : pool[frnd(0, 6)];
   U8(S->mission, 0x19) = (u8)frnd(0, 1);
   I32(S->iff, 0x90) = frnd(-1, 12); I32(S->iff, 0x94) = frnd(0, 0x100);
   for (int k = 0; k < 3; k++) { I32(S->vec[0], 4 * k) = frnd(-0x10000, 0x10000); I32(S->vec[1], 4 * k) = frnd(-0x10000, 0x10000); }
@@ -994,7 +995,7 @@ static int t_fighter(void) {
   for (int it = 0; it < 30000; it++) {
     int op = it % FNOP;
     int psel = frnd(0, 3);
-    GLOBAL(0x004ab3c0, u8 *) = psel == 0 ? g_fs[0].ship : psel == 1 ? g_fs[0].tgt : g_fs[0].obj[0];   /* for the builder */
+    GLOBAL(0x004ab3c0, u8 *P32) = psel == 0 ? g_fs[0].ship : psel == 1 ? g_fs[0].tgt : g_fs[0].obj[0];   /* for the builder */
     f_build(&g_fs[0], op);
     for (int i = 0; i < 128; i++) g_fstream[i] = rng_next();
     g_ffail = op == 13;
@@ -1019,8 +1020,8 @@ static int t_fighter(void) {
       u32 o = 0;
       for (int i = 0; i < NFREG; i++) for (u32 j = 0; j < g_freg[i].len; j++) *(u8 *)(g_freg[i].at + j) = gval[o++];
       GLOBAL(0x004ab280, s32) = ft;
-      GLOBAL(0x004ab3c0, u8 *) = psel == 0 ? S->ship : psel == 1 ? S->tgt : psel == 2 ? S->obj[0] : 0;
-      GLOBAL(0x004a41ac, u8 *) = S->mission;
+      GLOBAL(0x004ab3c0, u8 *P32) = psel == 0 ? S->ship : psel == 1 ? S->tgt : psel == 2 ? S->obj[0] : 0;
+      GLOBAL(0x004a41ac, u8 *P32) = S->mission;
       r[s] = f_op(op, s, S, a);
       o = 0;
       for (int i = 0; i < NFREG; i++) for (u32 j = 0; j < g_freg[i].len; j++) gres[s][o++] = *(u8 *)(g_freg[i].at + j);
@@ -1060,3 +1061,6 @@ static int t_fighter(void) {
   return bad;
 }
 const Test fighter_tests[] = {{"fighters", t_fighter}, {0}};
+#else
+const Test fighter_tests[] = {{0}};
+#endif

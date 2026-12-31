@@ -16,7 +16,7 @@
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
 #define S8(p, o) (*(s8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 
 #define g_PalBase GLOBAL(0x004b369c, s32)
 #define g_PalRanges ((u8 *)0x004b3648)
@@ -343,7 +343,7 @@ s32 __fastcall SuprQuadMat_ComputeCentroid(u8 *m) { return centroid(m, 4); }
 typedef void(__thiscall *DelF)(void *, u32);
 typedef void *(__thiscall *SubF)(void *, void *);
 typedef u32(__thiscall *HitF)(void *, u32, u32, u32, u32);
-static void release_sub(u8 *o, int off) { u8 *x = PTR(o, off); if (x) ((DelF)(*(void ***)x)[0])(x, 1); }
+static void release_sub(u8 *o, int off) { u8 *x = PTR(o, off); if (x) ((DelF)(*(void *P32 *P32 *)x)[0])(x, 1); }
 /* 0042b730 / 0043f1d0 */
 void __fastcall SuprTriMat_ReleaseSubAppr(u8 *m) { release_sub(m, 0x38); }
 void __fastcall SuprQuadMat_ReleaseSubAppr(u8 *m) { release_sub(m, 0x3c); }
@@ -353,11 +353,11 @@ void __fastcall SuprQuad_Release(u8 *f) { release_sub(f, 0x1c); ORIG(0x0043f1d0,
 /* 0042bc80 / 0043f690: the sub-appearance's CreateInstance (vt 4) */
 void *__thiscall SuprTri_CreateSubInstance(u8 *f, void *own) {
   u8 *a = PTR(PTR(f, 4), 0x38);
-  return PTR(f, 0x18) = ((SubF)(*(void ***)a)[1])(a, own);
+  return PTR(f, 0x18) = ((SubF)(*(void *P32 *P32 *)a)[1])(a, own);
 }
 void *__thiscall SuprQuad_CreateSubInstance(u8 *f, void *own) {
   u8 *a = PTR(PTR(f, 4), 0x3c);
-  return PTR(f, 0x1c) = ((SubF)(*(void ***)a)[1])(a, own);
+  return PTR(f, 0x1c) = ((SubF)(*(void *P32 *P32 *)a)[1])(a, own);
 }
 /* 0042bca0: Tri_Init's body */
 s32 __thiscall SuprTri_Init(u8 *f, u8 *m, u8 *a, u8 *b, u8 *c) {
@@ -375,7 +375,7 @@ s32 __thiscall SuprQuad_Init(u8 *f, u8 *m, u8 *a, u8 *b, u8 *c, u8 *d) {
 u32 __thiscall SuprQuad_HitTestSubInstance(u8 *f, u32 a, u32 b, u32 c, u32 d) {
   u8 *x = PTR(f, 0x1c);
   if (!x) return 0;
-  return ((HitF)(*(void ***)x)[8])(x, a, b, c, d);
+  return ((HitF)(*(void *P32 *P32 *)x)[8])(x, a, b, c, d);
 }
 
 /* ---- PolyApprInst ctor / dtors */
@@ -469,6 +469,7 @@ const Hook facemat_hooks[] = {
   {0x004884b0, (void *)PolyApprInst_DeletingDtor, "PolyApprInst_DeletingDtor"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- tests (early) */
 #include "trace.h"
 static s32 fr(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
@@ -476,7 +477,7 @@ typedef u32(__thiscall *Q6)(u8 *, u8 *, u8 *, u8 *, u8 *, u8 *);
 typedef u32(__thiscall *T5)(u8 *, u8 *, u8 *, u8 *, u8 *);
 typedef s32(__thiscall *C1)(u8 *, u32);
 typedef s32(__fastcall *F0)(u8 *);
-static const struct { u32 a; void *p; int kind; } g_fm[] = {
+static const struct { u32 a; void *P32 p; int kind; } g_fm[] = {
   {0x48ec0, 0, 0},
   {0x48a0e0, (void *)QuadMat_ComputeNormal, 1}, {0x48dba0, (void *)TriMat_ComputeNormal, 1},
   {0x48a1a0, (void *)QuadMat_ComputeCentroid, 1}, {0x48dc60, (void *)TriMat_ComputeCentroid, 1},
@@ -653,3 +654,6 @@ static int t_suprm(void) {
   return bad;
 }
 const Test facemat_tests[] = {{"face materials", t_facemat}, {"supr faces / PolyApprInst ctor", t_suprm}, {0}};
+#else
+const Test facemat_tests[] = {{0}};
+#endif

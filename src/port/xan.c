@@ -25,17 +25,17 @@ struct XanDecoder {
   s32 width, height;
   s32 frame_bytes;           /* width*height, doubled in pixel-doubled mode */
   u32 flags;                 /* 1 pixel-doubled */
-  u8 *plane_a;               /* decoded opcodes */
-  u8 *plane_b;               /* unpacked pixels */
-  u8 *frame_buf;             /* previous frame */
-  u8 *out_buf;
+  u8 *P32 plane_a;               /* decoded opcodes */
+  u8 *P32 plane_b;               /* unpacked pixels */
+  u8 *P32 frame_buf;             /* previous frame */
+  u8 *P32 out_buf;
 };
 SIZE_CHECK(XanDecoder, 0x2c);
 
-#define XAN_OPS GLOBAL(0x004a3f40, const u8 *)
-#define XAN_RUNS GLOBAL(0x004a3f44, const u8 *)
-#define XAN_MOTION GLOBAL(0x004a3f48, const u8 *)
-#define XAN_PIXELS GLOBAL(0x004a3f4c, const u8 *)
+#define XAN_OPS GLOBAL(0x004a3f40, const u8 *P32)
+#define XAN_RUNS GLOBAL(0x004a3f44, const u8 *P32)
+#define XAN_MOTION GLOBAL(0x004a3f48, const u8 *P32)
+#define XAN_PIXELS GLOBAL(0x004a3f4c, const u8 *P32)
 #define XAN_ROWS ((s32 *)0x004a3c38)        /* (i-8)*width, i = 0..15 */
 #define g_XanError GLOBAL(0x004a3f58, u32)
 
@@ -216,21 +216,22 @@ const Hook xan_hooks[] = {
   {0x00444850, (void *)XanDecoder_CopyFrame, "XanDecoder_CopyFrame"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test: decode every frame of several movies with the original
    and the ported decoder (separate instances), in both modes, comparing
    the output and previous-frame buffers after each frame and a CopyFrame
    of the last one. */
 typedef struct {
-  XanDecoder *(__cdecl *create)(s32, s32, u32, u32);
-  BOOL(__cdecl *destroy)(XanDecoder *);
-  s32(__cdecl *decode)(XanDecoder *, const u16 *, u8 *);
-  s32(__cdecl *copy)(XanDecoder *, u8 *, s32, u8);
+  XanDecoder *(__cdecl *P32 create)(s32, s32, u32, u32);
+  BOOL(__cdecl *P32 destroy)(XanDecoder *);
+  s32(__cdecl *P32 decode)(XanDecoder *, const u16 *, u8 *);
+  s32(__cdecl *P32 copy)(XanDecoder *, u8 *, s32, u8);
 } XanImpl;
 static const XanImpl X_ORIG = {(void *)0x444640, (void *)0x444730, (void *)0x444760, (void *)0x444850};
 static const XanImpl X_PORT = {XanDecoder_Create, XanDecoder_Destroy, XanDecoder_DecodeFrame, XanDecoder_CopyFrame};
 #define TreeFile_ctor_orig ORIG(0x00484910, TreeFile *(__fastcall *)(TreeFile *))
 #define MemBlock_dtor_orig ORIG(0x00484780, void(__fastcall *)(MemBlock *))
-#define g_TreeFiles ((TreeFile **)0x004b2518)
+#define g_TreeFiles ((TreeFile *P32 *)0x004b2518)
 
 static TreeFile g_tre;
 static FileBase g_mv;
@@ -255,13 +256,13 @@ static int movie_test(const char *arc, const char *name, u32 flags, int *frames)
     if (tag == 0x455a4953 && n >= 8) { w = rd32(&g_mv); h = rd32(&g_mv); }   /* SIZE */
     else if (tag == 0x20414756 && n <= CHUNK_MAX) {                            /* VGA */
       if (!a) {
-        a = X_ORIG.create(w, h, flags, 1); b = X_PORT.create(w, h, flags, 1);
+        a = NAT(X_ORIG.create)(w, h, flags, 1); b = NAT(X_PORT.create)(w, h, flags, 1);
         if (!a || !b) { log_str("  create failed\n"); bad++; break; }
         /* same starting picture (the allocation is zeroed anyway) */
       }
       File_Read(&g_mv, g_chunk, n);
-      s32 ra = X_ORIG.decode(a, (u16 *)g_chunk, 0);
-      s32 rb = X_PORT.decode(b, (u16 *)g_chunk, 0);
+      s32 ra = NAT(X_ORIG.decode)(a, (u16 *)g_chunk, 0);
+      s32 rb = NAT(X_PORT.decode)(b, (u16 *)g_chunk, 0);
       (*frames)++;
       int diff = ra != rb;
       s32 k = 0;
@@ -274,14 +275,14 @@ static int movie_test(const char *arc, const char *name, u32 flags, int *frames)
     for (int o = 0; o < 2; o++) {
       u32 sz = (u32)(w * 4) * h;
       mem_set(g_cpy[0], 0x55, sz); mem_set(g_cpy[1], 0x55, sz);
-      s32 ca = X_ORIG.copy(a, g_cpy[0], w * 2, o), cb = X_PORT.copy(b, g_cpy[1], w * 2, o);
+      s32 ca = NAT(X_ORIG.copy)(a, g_cpy[0], w * 2, o), cb = NAT(X_PORT.copy)(b, g_cpy[1], w * 2, o);
       int diff = ca != cb;
       for (u32 k = 0; !diff && k < sz; k++) if (g_cpy[0][k] != g_cpy[1][k]) diff = 1;
       if (diff && bad++ < 5) log_fmt("  %s CopyFrame opts %d differs\n", name, o);
     }
   }
-  if (a) X_ORIG.destroy(a);
-  if (b) X_PORT.destroy(b);
+  if (a) NAT(X_ORIG.destroy)(a);
+  if (b) NAT(X_PORT.destroy)(b);
   File_Close(&g_mv);
 close_tree:
   File_Close(&g_tre.file);
@@ -312,3 +313,6 @@ static int t_xan(void) {
   return bad;
 }
 const Test xan_tests[] = {{"Xan decoder (movies, both modes)", t_xan}, {0}};
+#else
+const Test xan_tests[] = {{0}};
+#endif

@@ -24,8 +24,8 @@
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
 #define U16(p, o) (*(u16 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(p) (*(void ***)(p))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(p) (*(void *P32 *P32 *)(p))
 #define SHL(x, n) ((s32)((u32)(x) << (n)))
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
@@ -96,10 +96,10 @@
 #define ShipControl_SetKindBase_ ORIG(0x00460890, void(__fastcall *)(u8 *))
 #define ShipControl_dtor_ ORIG(0x00460910, void(__fastcall *)(u8 *))
 #define CapCtlFactory_dtor_ ORIG(0x0042a4d0, void(__fastcall *)(u8 *))
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
 #define g_FrameTime GLOBAL(0x004ab280, s32)
-#define g_Terrain GLOBAL(0x004a2708, u8 *)
-#define g_Mission GLOBAL(0x004a41ac, u8 *)
+#define g_Terrain GLOBAL(0x004a2708, u8 *P32)
+#define g_Mission GLOBAL(0x004a41ac, u8 *P32)
 #define g_Objects ((u8 *)0x004b2540)
 #define g_SoundBank ((u8 *)0x004a9580)
 #define g_Palette ((u8 *)0x004b3648)
@@ -147,7 +147,7 @@ void __thiscall ShipType_InitShip(u8 *t, u8 *s) {
   PTR(s, 0xbc) = PTR(t, 0x58);
   if (U8(t, 0x4c)) {
     PTR(s, 0xb4) = op_new(SHL(I32(t, 0x50), 2));
-    for (s32 i = 0; i < I32(t, 0x50); i++) ((u8 **)PTR(s, 0xb4))[i] = Object_Spawn((const char *)t + 0x5c);
+    for (s32 i = 0; i < I32(t, 0x50); i++) ((u8 *P32 *)PTR(s, 0xb4))[i] = Object_Spawn((const char *)t + 0x5c);
   }
   U8(s, 0xc4) = I32(t, 0x70) != 0;
   U8(s, 0xc5) = 0; U8(s, 0xc6) = 0; I32(s, 0xc8) = 0; I32(s, 0xcc) = 0;
@@ -336,9 +336,9 @@ void __fastcall Ship_dtor(u8 *s) {                                              
   if (PTR(s, 0xa4)) V1(PTR(s, 0xa4), 0, 1);
   for (int o = 0x94; o <= 0xa4; o += 4) PTR(s, o) = 0;
   for (s32 i = 0; i < I32(s, 0xb8); i++) {
-    u8 *o = ((u8 **)PTR(s, 0xb4))[i];
+    u8 *o = ((u8 *P32 *)PTR(s, 0xb4))[i];
     if (o) V1(o, 0, 1);
-    ((u8 **)PTR(s, 0xb4))[i] = 0;
+    ((u8 *P32 *)PTR(s, 0xb4))[i] = 0;
   }
   op_delete(PTR(s, 0xb4));
   PTR(s, 0xb4) = 0;
@@ -812,15 +812,15 @@ static void ship_afterburner(u8 *s) {
   if (!U8(s, 0xa8)) return;
   {
     for (s32 i = 0; i < I32(s, 0xb8); i++) {
-      u8 *fl = ((u8 **)PTR(s, 0xb4))[i];
+      u8 *fl = ((u8 *P32 *)PTR(s, 0xb4))[i];
       s32 off[3];
       cp3((s32 *)(fl + 0x28), (s32 *)(s + 0x28));
       cp3(off, (s32 *)(PTR(s, 0xbc) + 12 * i));
       Vec3_MulMatrixT(off, s + 0x34);
-      fl = ((u8 **)PTR(s, 0xb4))[i];
+      fl = ((u8 *P32 *)PTR(s, 0xb4))[i];
       for (int k = 0; k < 3; k++) I32(fl, 0x28 + 4 * k) += off[k];
-      Matrix3_Copy(((u8 **)PTR(s, 0xb4))[i] + 0x34, s + 0x34);
-      V0(((u8 **)PTR(s, 0xb4))[i], 2);
+      Matrix3_Copy(((u8 *P32 *)PTR(s, 0xb4))[i] + 0x34, s + 0x34);
+      V0(((u8 *P32 *)PTR(s, 0xb4))[i], 2);
     }
   }
   u8 burn = 0;
@@ -956,7 +956,7 @@ u8 __fastcall Ship_Update(u8 *s) {
   u32 kind = (u32)I32(s, 0xd0);
   if ((kind == KIND_FIGHTER || kind == KIND_PLAYER) && PTR(PTR(s, 0x9c), 0x88)) {
     for (s32 i = 0; i < I32(PTR(PTR(s, 0x9c), 8), 0x40); i++) {
-      u8 *g = ((u8 **)PTR(PTR(s, 0x9c), 0x88))[i];
+      u8 *g = ((u8 *P32 *)PTR(PTR(s, 0x9c), 0x88))[i];
       V0(g, 2);
     }
   }
@@ -1022,12 +1022,13 @@ const Hook ship_hooks[] = {
   {0x0042a540, (void *)CapitalControlFactory_Create, "CapitalControlFactory_Create"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test: against the original with recorded callees; the vector,
    matrix and fixed-point math runs for real */
 typedef struct {
   u8 pad[0x20], ship[0x100], other[0x100], owner[0x100], type[0x100], ttype[0x40], app[0x20], oapp[0x20];
   u8 ctrl[0x800], dyn[0x80], weap[0x100], shld[0x60], dmg[0x60], inp[0x10], dsys[4][4], dfac[0x40];
-  u8 *guns[4]; u8 gun[4][0x10]; u8 wfac[0x60]; u8 *flames[4]; u8 flame[4][0x60]; u8 offs[4 * 12];
+  u8 *P32 guns[4]; u8 gun[4][0x10]; u8 wfac[0x60]; u8 *P32 flames[4]; u8 flame[4][0x60]; u8 offs[4 * 12];
   u8 fx[3][0x100], part[0x60], mission[0x500], terrain[0x10], fac[5][0x10], iff[0xa0], heap[0x900];
 } SSide;
 static SSide g_ss[2];
@@ -1061,7 +1062,7 @@ static u8 *__cdecl sr_spawn(const char *n) {
   return fx;
 }
 static void __thiscall sr_add(u8 *l, u8 *o) { slog(0x806); slog(soff(l)); slog(soff(o)); slog3((s32 *)(o + 0x28)); slog3((s32 *)(o + 0x58)); }
-static void __thiscall sr_refset(u8 *r, u8 *o) { slog(0x807); slog(soff(r)); slog(soff(o)); *(u8 **)r = o; }
+static void __thiscall sr_refset(u8 *r, u8 *o) { slog(0x807); slog(soff(r)); slog(soff(o)); *(u8 *P32 *)r = o; }
 static void __fastcall sr_refdtor(u8 *r) { slog(0x808); slog(soff(r)); }
 static void __thiscall sr_play3d(u8 *b, u32 id, s32 x, s32 y, s32 z) { slog(0x809); slog(soff(b)); slog(id); slog((u32)x); slog((u32)y); slog((u32)z); }
 static void __thiscall sr_play(u8 *b, u32 id, s32 x, s32 y, s32 z) { slog(0x80a); slog(soff(b)); slog(id); slog((u32)x); slog((u32)y); slog((u32)z); }
@@ -1145,7 +1146,7 @@ static void s_build(SSide *S, int op) {
   u8 *objs[3] = {s, o, ow};
   for (int i = 0; i < 3; i++) {
     u8 *x = objs[i];
-    *(void ***)x = g_vt_obj;
+    *(void *P32 *P32 *)x = g_vt_obj;
     for (int k = 0; k < 3; k++) { I32(x, 0x28 + 4 * k) = srnd(-0x40000, 0x40000); I32(x, 0x58 + 4 * k) = srnd(-0x800, 0x800); }
     s_identity(x + 0x34);
     if (srnd(0, 1)) { s32 a = srnd(0, 0x167ff), b = srnd(0, 0x167ff); Matrix3_Rotate(x + 0x34, &a, &b, &a); }
@@ -1166,7 +1167,7 @@ static void s_build(SSide *S, int op) {
   for (int o2 = 0x7c; o2 <= 0x87; o2++) U8(s, o2) = (u8)(srnd(0, 2) == 0);
   I32(s, 0x90) = srnd(0, 3) == 0 ? 0x300 : srnd(-0x10, 0x400);
   U8(s, 0xa8) = (u8)srnd(0, 1); I32(s, 0xb8) = srnd(0, 3); PTR(s, 0xb4) = (u8 *)S->flames; PTR(s, 0xbc) = S->offs;
-  for (int i = 0; i < 4; i++) { S->flames[i] = S->flame[i]; *(void ***)S->flame[i] = g_vt_obj; }
+  for (int i = 0; i < 4; i++) { S->flames[i] = S->flame[i]; *(void *P32 *P32 *)S->flame[i] = g_vt_obj; }
   for (int i = 0; i < 12; i++) I32(S->offs, 4 * i) = srnd(-0x400, 0x400);
   s32 full = SHL(I32(S->type, 0x54) = srnd(1, 8), 8);
   I32(s, 0xac) = srnd(0, 3) == 0 ? full : srnd(0, 3) == 0 ? 0 : srnd(-4, full + 4);
@@ -1176,12 +1177,12 @@ static void s_build(SSide *S, int op) {
   I32(s, 0xdc) = srnd(0, 100); I32(s, 0xe0) = srnd(-0x40, 0x40); I32(s, 0xe4) = srnd(-4, 0x80);
   u8 *t = S->type;
   PTR(t, 0x28) = S->ttype; I32(S->ttype, 0x10) = srnd(0x100, 0x4000);
-  *(void ***)t = g_vt_type;
+  *(void *P32 *P32 *)t = g_vt_type;
   I32(t, 0x68) = srnd(0, 0x400); I32(t, 0x6c) = srnd(0, 8);
   I32(t, 0x70) = srnd(0, 2) ? srnd(1, 6) : 0; I32(t, 0x74) = srnd(-6, 6); I32(t, 0x78) = srnd(-6, 6); I32(t, 0x7c) = srnd(0, 9); I32(t, 0x80) = srnd(1, 0x10);
   I32(t, 0x50) = srnd(0, 3); U8(t, 0x4c) = (u8)srnd(0, 1);
   for (int i = 0; i < 5; i++) {
-    *(void ***)S->fac[i] = g_vt_fac;
+    *(void *P32 *P32 *)S->fac[i] = g_vt_fac;
     static const int so[5] = {0, 1, 2, 3, 4};
     u8 *sys[5] = {S->ctrl, S->dyn, S->weap, S->shld, S->dmg};
     PTR(S->fac[i], 4) = sys[so[i]];
@@ -1189,19 +1190,19 @@ static void s_build(SSide *S, int op) {
     PTR(t, 0x38 + 4 * i) = srnd(0, 5) ? S->fac[i] : 0;
   }
   if (op == 6) for (int i = 0; i < 5; i++) PTR(t, 0x38 + 4 * i) = S->fac[i];
-  *(void ***)S->ctrl = g_vt_ctrl; *(void ***)S->dyn = g_vt_dyn; *(void ***)S->weap = g_vt_weap;
-  *(void ***)S->shld = g_vt_shld; *(void ***)S->dmg = g_vt_dmg;
+  *(void *P32 *P32 *)S->ctrl = g_vt_ctrl; *(void *P32 *P32 *)S->dyn = g_vt_dyn; *(void *P32 *P32 *)S->weap = g_vt_weap;
+  *(void *P32 *P32 *)S->shld = g_vt_shld; *(void *P32 *P32 *)S->dmg = g_vt_dmg;
   PTR(S->ctrl, 0x650) = S->inp; PTR(S->ctrl, 0x6b8) = S->inp; PTR(S->ctrl, 0x7c8) = S->inp;
   PTR(S->dyn, 0xc) = S->inp; PTR(S->weap, 0xc) = S->inp;
   PTR(S->weap, 8) = S->wfac; I32(S->wfac, 0x40) = srnd(0, 4);
   PTR(S->weap, 0x88) = srnd(0, 2) ? (u8 *)S->guns : 0;
-  for (int i = 0; i < 4; i++) { S->guns[i] = S->gun[i]; *(void ***)S->gun[i] = g_vt_obj; }
+  for (int i = 0; i < 4; i++) { S->guns[i] = S->gun[i]; *(void *P32 *P32 *)S->gun[i] = g_vt_obj; }
   PTR(S->dmg, 8) = S->dfac;
   for (int k = 0; k < 4; k++) { PTR(S->dmg, 0x18 + 4 * k) = S->dsys[k]; I32(S->dfac, 0x10 + 4 * k) = srnd(1, 3); }
   S->dsys[2][1] = (u8)srnd(0, 100);
   if (srnd(0, 1)) I32(s, 0xdc) = S->dsys[2][1];
-  *(void ***)S->app = g_vt_app; *(void ***)S->oapp = g_vt_app;
-  for (int i = 0; i < 3; i++) { *(void ***)S->fx[i] = g_vt_obj; I32(S->fx[i], 0x7c) = srnd(0, 0x200); }
+  *(void *P32 *P32 *)S->app = g_vt_app; *(void *P32 *P32 *)S->oapp = g_vt_app;
+  for (int i = 0; i < 3; i++) { *(void *P32 *P32 *)S->fx[i] = g_vt_obj; I32(S->fx[i], 0x7c) = srnd(0, 0x200); }
   u8 *m = S->mission;
   int nm = srnd(0, 3);
   if (nm < 2) for (int i = 0; i < 8; i++) m[i] = ((const u8 *)(nm ? 0x004a5848 : 0x004a5854))[i];
@@ -1356,3 +1357,6 @@ static int t_ship(void) {
   return bad;
 }
 const Test ship_tests[] = {{"ships", t_ship}, {0}};
+#else
+const Test ship_tests[] = {{0}};
+#endif

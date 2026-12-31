@@ -10,10 +10,10 @@
 #define Font_DrawString ORIG(0x004753e1, void(__cdecl *)(SurfaceClip *, s32, s32, u8 *, const char *, s32))
 
 #define I32_AT(p, o) (*(s32 *)((u8 *)(p) + (o)))
-#define PTR_AT(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define g_Screen GLOBAL(0x0049f97c, u8 *)
-#define g_MovieFont GLOBAL(0x004a3f88, u8 *)
-#define g_Fonts GLOBAL(0x004a95d0, u8 **)
+#define PTR_AT(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define g_Screen GLOBAL(0x0049f97c, u8 *P32)
+#define g_MovieFont GLOBAL(0x004a3f88, u8 *P32)
+#define g_Fonts GLOBAL(0x004a95d0, u8 *P32 *P32)
 #define g_MovieFontHeight GLOBAL(0x004b1488, s8)
 #define g_GlyphWidth ((u8 *)0x004b1490)
 
@@ -128,6 +128,7 @@ const Hook movietext_hooks[] = {
   {0, 0, 0}
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: glyph widths and text in an arena, a strip buffer, the
    font calls logged */
 static u8 g_mt_ar[0x2400];
@@ -207,3 +208,6 @@ static int t_movietext(void) {
   return bad;
 }
 const Test movietext_tests[] = {{"movie text", t_movietext}, {0}};
+#else
+const Test movietext_tests[] = {{0}};
+#endif

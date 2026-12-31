@@ -8,13 +8,13 @@
 #include "trace.h"
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
-#define P(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define P(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define B(a) GLOBAL(a, u8)
 
 #define SND ((u8 *)0x004a9580)
-#define g_Screen GLOBAL(0x0049f97c, u8 *)
+#define g_Screen GLOBAL(0x0049f97c, u8 *P32)
 typedef void(__cdecl *PresentFn)(u8 *, s32, s32, s32, s32);
-#define g_Present GLOBAL(0x0049f9bc, PresentFn)
+#define g_Present NAT(GLOBAL(0x0049f9bc, PresentFn P32))
 #define g_KeyCode GLOBAL(0x004a9b80, s32)
 #define g_Language GLOBAL(0x004a9720, s32)
 #define DATA_DIR ((const char *)0x004aa508)
@@ -124,6 +124,7 @@ const Hook replay_hooks[] = {
   {0x00430380, (void *)ReplayPlaque_Free, "ReplayPlaque_Free"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: each function with its callees stubbed. File objects are
    folded by their place in the frame (relative to the first file opened),
    so the frame layout is checked too. */
@@ -218,3 +219,6 @@ static int t_replay(void) {
   return bad;
 }
 const Test replay_tests[] = {{"replay plaque", t_replay}, {0}};
+#else
+const Test replay_tests[] = {{0}};
+#endif

@@ -8,12 +8,12 @@
 #include "trace.h"
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
-#define P(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(g, o) (*(void ***)(g))[(o) / 4]
+#define P(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(g, o) (*(void *P32 *P32 *)(g))[(o) / 4]
 
-#define SCREEN GLOBAL(0x0049f97c, u8 *)
+#define SCREEN GLOBAL(0x0049f97c, u8 *P32)
 #define LANGUAGE GLOBAL(0x004a9720, s32)
-#define FONTS GLOBAL(0x004a95d0, u8 *)
+#define FONTS GLOBAL(0x004a95d0, u8 *P32)
 #define SND ((u8 *)0x004a9580)
 #define SND_MUTED GLOBAL(0x0049f280, s32)
 #define SND_VOLUME GLOBAL(0x0049f278, s32)
@@ -22,11 +22,11 @@
 #define NO_MUSIC_HW GLOBAL(0x004a3a48, u8)
 #define DETAIL GLOBAL(0x0049f744, u32)
 #define OPT_DIRTY GLOBAL(0x004a11cc, s32)
-#define EVQ GLOBAL(0x004a7b48, u8 *)
+#define EVQ GLOBAL(0x004a7b48, u8 *P32)
 #define CAPTURING GLOBAL(0x004a7b60, s32)
 #define FOCUS_ID GLOBAL(0x004ab858, s32)
 #define STACK_TOP GLOBAL(0x004a7b4c, s32)
-#define STACK ((u8 **)0x004b2000)
+#define STACK ((u8 *P32 *)0x004b2000)
 
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
 #define crt_sprintf ORIG(0x00490820, s32(__cdecl *)(char *, const char *, ...))
@@ -264,6 +264,7 @@ const Hook gumpopt_hooks[] = {
   {0x004167b0, (void *)GumpT201_OnTick, "GumpT201_OnTick"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: every hook against the original on the same random state */
 static u32 g_go_seed, g_go_fold, g_go_ev[8], g_go_vt[24];
 static u8 g_go_g[0xb0], g_go_f[0xa0], g_go_f2[0xa0], g_go_top[0x60], g_go_fonts[0x20], g_go_parent[4];
@@ -328,7 +329,7 @@ static int t_gumpopt(void) {
     for (int s = 0; s < 2; s++) {
       g_go_seed = seed; g_go_fold = 0;
       for (int i = 0; i < 0xb0; i += 4) *(u32 *)(g_go_g + i) = go_rand() & 1 ? (u32)go_r(-1, 9) : go_word();
-      *(u32 **)g_go_g = g_go_vt;
+      *(u32 *P32 *)g_go_g = g_go_vt;
       I32(g_go_g, 0x74) = go_r(0, 3); I32(g_go_g, 0x90) = go_rand() & 1 ? 0 : (s32)go_word();
       for (int i = 0; i < 0x60; i += 4) *(u32 *)(g_go_top + i) = go_word();
       for (int i = 0; i < 0x20; i += 4) *(u32 *)(g_go_fonts + i) = go_word();
@@ -372,3 +373,6 @@ static int t_gumpopt(void) {
   return bad;
 }
 const Test gumpopt_tests[] = {{"options gumps", t_gumpopt}, {0}};
+#else
+const Test gumpopt_tests[] = {{0}};
+#endif

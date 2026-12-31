@@ -26,8 +26,8 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(p) (*(void ***)(p))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(p) (*(void *P32 *P32 *)(p))
 #define SHL(x, n) ((s32)((u32)(x) << (n)))
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
@@ -46,7 +46,7 @@
 #define ObjRef_Set ORIG(0x0048cb40, void(__thiscall *)(u8 *, u8 *))
 #define ObjRef_Clear ORIG(0x0048cb20, void(__fastcall *)(u8 *))
 #define ObjectList_Add ORIG(0x004867b0, u32(__thiscall *)(u8 *, u8 *))
-#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 **))
+#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 *P32 *))
 #define Ship_GetInput ORIG(0x0046c1d0, u8 *(__fastcall *)(u8 *))
 #define Matrix3_Copy ORIG(0x0046e130, void(__thiscall *)(u8 *, const u8 *))
 #define Vec3_MulMatrixT ORIG(0x0046f717, s32 *(__cdecl *)(s32 *, const u8 *))
@@ -84,7 +84,7 @@
 
 #define g_ObjectList ((u8 *)0x004b2540)
 #define g_TypeRegistry ((u8 *)0x004ab360)
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
 #define g_FrameTime GLOBAL(0x004ab280, s32)
 #define g_ErrorMsg ((char *)0x004aa2a8)
 #define g_ControlsDamaged GLOBAL(0x004abb64, s32)
@@ -260,7 +260,7 @@ u8 *__thiscall FWFactory_Create(u8 *f, u8 *ship) {
     for (s32 i = 0; i < I32(f, 0x40); i++) {
       u8 *m = PTR(f, 0x3c) + i * 0x2b;
       u8 *type = ObjectType_Load(g_TypeRegistry, (char *)m + 9, 0);
-      u8 **slot = (u8 **)PTR(w, 0x88) + i;
+      u8 *P32 *slot = (u8 *P32 *)PTR(w, 0x88) + i;
       *slot = Object_Spawn((char *)PTR(f, 0x3c) + i * 0x2b);
       ObjRef_Set(*slot + 0x74, ship);
       char *gn = (char *)*slot + 0xcc;
@@ -281,7 +281,7 @@ u8 *__thiscall FWFactory_Create(u8 *f, u8 *ship) {
       I32(*slot, 0xb0) = SHL(I32(PTR(f, 0x3c) + i * 0x2b, 0x27), 8);
       I32(*slot, 0xc0) = (I32(type, 0x4f) >> 8) * I32(type, 0x4b);
       u8 *in = Ship_GetInput(ship);
-      I32(((u8 **)PTR(w, 0x88))[i], 0xd8) = (s32)in;
+      I32(((u8 *P32 *)PTR(w, 0x88))[i], 0xd8) = (s32)in;
     }
   }
   return w;
@@ -353,7 +353,7 @@ static int target_ok(u8 *w, u8 *o) {
   return 1;
 }
 static u8 *list_next(u8 *cur) {   /* the next object, walking buckets then the list */
-  u8 *c = cur;
+  u8 *P32 c = cur;
   if (cur && PTR(cur, 0x10)) return PTR(cur, 0x10);
   return ObjectList_Next(g_ObjectList, &c);
 }
@@ -624,7 +624,7 @@ void __fastcall FWeapons_dtor(u8 *w) {
   }
   if (PTR(w, 0x88)) {
     for (s32 i = 0; i < I32(PTR(w, 8), 0x40); i++) {
-      u8 *t = ((u8 **)PTR(w, 0x88))[i];
+      u8 *t = ((u8 *P32 *)PTR(w, 0x88))[i];
       if (t) ((void(__thiscall *)(u8 *, u32))VT(t)[0])(t, 1);
     }
     op_delete(PTR(w, 0x88));
@@ -648,6 +648,7 @@ const Hook weapons_hooks[] = {
   {0x0040cee0, (void *)FWeapons_ApplyLoadout, "FighterWeapons_ApplyLoadout"}, {0x0040d080, (void *)FWeapons_dtor, "FighterWeapons_dtor"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test: every routine against the original on random weapon
    sets, with recorders for the callees (allocation, file reads, the type
    cache, spawning, object refs, the gun and rail methods, sounds), a pool
@@ -943,3 +944,6 @@ static int t_weapons(void) {
   return bad;
 }
 const Test weapons_tests[] = {{"weapons", t_weapons}, {0}};
+#else
+const Test weapons_tests[] = {{0}};
+#endif

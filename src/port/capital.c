@@ -14,8 +14,8 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(p) (*(void ***)(p))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(p) (*(void *P32 *P32 *)(p))
 #define B(a) GLOBAL(a, u8)
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
@@ -27,7 +27,7 @@
 #define ObjRef_Set ORIG(0x0048cb40, void(__thiscall *)(u8 *, u8 *))
 #define ObjRef_dtor ORIG(0x0048cb20, void(__fastcall *)(u8 *))
 #define ObjectList_Count ORIG(0x004868a0, s32(__fastcall *)(u8 *))
-#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 **))
+#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 *P32 *))
 #define g_Objects ((u8 *)0x004b2540)
 #define FM ORIG(0x0046eacf, s32(__cdecl *)(s32, s32))
 #define Vec3_ApproxLength ORIG(0x0046f320, s32(__cdecl *)(s32, s32, s32))
@@ -58,8 +58,8 @@
 #define CC_StayNearGuard ORIG(0x0042b170, u8(__fastcall *)(u8 *))
 #define CC_MoveAwayFrom ORIG(0x0042b390, u8(__thiscall *)(u8 *, u8 *))
 #define g_FrameTime GLOBAL(0x004ab280, s32)
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
-#define g_Mission GLOBAL(0x004a41ac, u8 *)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
+#define g_Mission GLOBAL(0x004a41ac, u8 *P32)
 #define KIND_CAPITAL 0xbeef0003u
 #define VT_CAPCONTROL 0x0049c1a8
 #define SHIP(c) PTR(c, 4)
@@ -148,12 +148,12 @@ void __thiscall CapitalControl_LoadGoals(u8 *c, u8 *iff) {
   if (!Iff_Find(iff, 0x4c414f47, 0)) { crt_sprintf(g_ErrorMsg, (const char *)0x004a2eac, iff); FatalError(g_ErrorMsg); }
   s32 n = I32(iff, 0x90), k = 0;
   if (n + 1 > 10) { crt_sprintf(g_ErrorMsg, (const char *)0x004a2e7c, iff); FatalError(g_ErrorMsg); }
-  void **d = (void **)(c + 0x670);
+  void *P32 *d = (void *P32 *)(c + 0x670);
   for (; n > 0; n--) {
     u8 id = Iff_ReadByte(iff);
     if (id != 1) { *d++ = CC_GetDecisionFunc(c, id); k++; }
   }
-  ((void **)(c + 0x670))[k] = 0;
+  ((void *P32 *)(c + 0x670))[k] = 0;
   I32(iff, 0x60) = ((I32(iff, 0x90) + 1) & ~1) + I32(iff, 0x94) + 8;
 }
 void __fastcall CapitalControl_ResetState(u8 *c) { I32(c, 0x63c) = 4; I32(c, 0x6b8) = 0; U8(c, 0x650) = 0; }   /* 0042aa20 */
@@ -177,7 +177,7 @@ u8 __fastcall CapitalControl_Update(u8 *c) {
   CC_ScanNearby(c);
   if (CC_ReactToAttacker(c)) return 1;
   if (PTR(c, 0x640)) { update(PTR(c, 0x640)); return 1; }
-  void **p = (void **)(c + 0x670);
+  void *P32 *p = (void *P32 *)(c + 0x670);
   int run = 1;
   if (!*p) {
     crt_sprintf(g_ErrorMsg, (const char *)0x004a2ed0, SHIP(c) + 4);
@@ -316,7 +316,7 @@ u8 __fastcall CapitalControl_ScanNearby(u8 *c) {
   u8 *t = PTR(c, 0x654);
   u8 lost = !t || U8(t, 0xc5);
   for (s32 i = 0; i < n; i++) {
-    u8 *it = cur, *o = cur ? PTR(cur, 0x10) : 0;
+    u8 *P32 it = cur, *o = cur ? PTR(cur, 0x10) : 0;
     if (!o) o = ObjectList_Next(g_Objects, &it);
     cur = o;
     if (!o) break;
@@ -357,6 +357,7 @@ const Hook capital_hooks[] = {
   {0x0042b390, (void *)CapitalControl_MoveAwayFrom, "CapitalControl_MoveAwayFrom"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test: against the original with recorded callees */
 typedef struct {
   u8 pad[0x20], ctrl[0x700], ship[0x100], obj[5][0x100], man[4][0x40], dmg[0x40], type[0x40], ttype[0x20];
@@ -383,7 +384,7 @@ static u8 *__cdecl cr_new(u32 n) {
 }
 static void __cdecl cr_delete(void *p) { clog(0x801); clog(coff(p)); }
 static s32 __cdecl cr_rand(void) { clog(0x802); return (s32)(cnext() & 0x7fff); }
-static void __thiscall cr_refset(u8 *r, u8 *o) { clog(0x807); clog(coff(r)); clog(coff(o)); *(u8 **)r = o; }
+static void __thiscall cr_refset(u8 *r, u8 *o) { clog(0x807); clog(coff(r)); clog(coff(o)); *(u8 *P32 *)r = o; }
 static void __fastcall cr_refdtor(u8 *r) { clog(0x808); clog(coff(r)); }
 static s32 __fastcall cr_count(u8 *l) { clog(0x810); clog(coff(l)); return (s32)(cnext() % 8); }
 static u8 *__thiscall cr_next(u8 *l, u8 **it) {
@@ -418,7 +419,7 @@ static void *g_vt_cman[3] = {(void *)cv_del, (void *)cv_begin, (void *)cv_update
 static void *g_vt_cobj[8] = {0, 0, 0, (void *)cv_alive, 0, 0, 0, (void *)cv_class};
 static s32 crnd(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
 static void c_obj(CSide *S, u8 *x, u8 **pool) {
-  *(void ***)x = g_vt_cobj;
+  *(void *P32 *P32 *)x = g_vt_cobj;
   for (int k = 0; k < 3; k++) I32(x, 0x28 + 4 * k) = crnd(-0x4000000, 0x4000000);
   if (crnd(0, 1)) for (int k = 0; k < 3; k++) I32(x, 0x28 + 4 * k) = I32(S->ship, 0x28 + 4 * k) + crnd(-0x1000000, 0x1000000);
   if (x != S->ship && !crnd(0, 2)) {   /* exactly at a range threshold */
@@ -443,7 +444,7 @@ static void c_build(CSide *S) {
   I32(S->dmg, 0x20) = crnd(0, 1) ? 0x100 : crnd(1, 0x10000); I32(S->dmg, 0x24) = crnd(0, I32(S->dmg, 0x20));
   PTR(S->type, 0x28) = S->ttype; I32(S->ttype, 0x10) = crnd(0, 0x4000000);
   for (int i = 0; i < 4; i++) {
-    *(void ***)S->man[i] = g_vt_cman;
+    *(void *P32 *P32 *)S->man[i] = g_vt_cman;
     PTR(S->man[i], 0x1c) = S->ctrl;
     U8(S->man[i], 0x28) = (u8)(crnd(0, 1) ? 5 : crnd(0, 0x20));
   }
@@ -465,7 +466,7 @@ static void c_build(CSide *S) {
   I32(c, 0x6b0) = crnd(0, 2) ? (s32)(0xfeed00a1 + crnd(0, 0xd)) : cmds[crnd(0, 3)];
   static const s32 codes[4] = {0x64, 0x66, 0x7f, 0x80};
   PTR(c, 0x60c + 8) = S->holder; I32(c, 0x60c + 0xc) = crnd(0, 1) ? codes[crnd(0, 3)] : crnd(0, 9) ? crnd(0x63, 0x81) : (s32)rng_next();
-  PTR(S->holder, 0x5a8) = crnd(0, 3) ? GLOBAL(0x004ab3c0, u8 *) : pool[crnd(0, 6)];
+  PTR(S->holder, 0x5a8) = crnd(0, 3) ? GLOBAL(0x004ab3c0, u8 *P32) : pool[crnd(0, 6)];
   I32(S->iff, 0x90) = crnd(-1, 12); I32(S->iff, 0x94) = crnd(0, 0x100);
   for (int k = 0; k < 3; k++) { I32(S->vec[0], 4 * k) = crnd(-0x10000, 0x10000); I32(S->vec[1], 4 * k) = crnd(-0x10000, 0x10000); }
 }
@@ -535,7 +536,7 @@ static int t_capital(void) {
   for (int it = 0; it < 20000; it++) {
     int op = it % CNOP;
     int psel = crnd(0, 3);
-    GLOBAL(0x004ab3c0, u8 *) = psel == 0 ? g_cs[0].ship : g_cs[0].obj[psel];
+    GLOBAL(0x004ab3c0, u8 *P32) = psel == 0 ? g_cs[0].ship : g_cs[0].obj[psel];
     c_build(&g_cs[0]);
     for (int i = 0; i < 128; i++) g_cstream[i] = rng_next();
     u32 a = rng_next(), r[2];
@@ -558,8 +559,8 @@ static int t_capital(void) {
       u32 o = 0;
       for (int i = 0; i < NCREG; i++) for (u32 j = 0; j < g_creg[i].len; j++) *(u8 *)(g_creg[i].at + j) = gval[o++];
       GLOBAL(0x004ab280, s32) = ft;
-      GLOBAL(0x004ab3c0, u8 *) = psel == 0 ? S->ship : psel == 3 ? 0 : S->obj[psel];
-      GLOBAL(0x004a41ac, u8 *) = S->mission;
+      GLOBAL(0x004ab3c0, u8 *P32) = psel == 0 ? S->ship : psel == 3 ? 0 : S->obj[psel];
+      GLOBAL(0x004a41ac, u8 *P32) = S->mission;
       r[s] = c_op(op, s, S, a);
       o = 0;
       for (int i = 0; i < NCREG; i++) for (u32 j = 0; j < g_creg[i].len; j++) gres[s][o++] = *(u8 *)(g_creg[i].at + j);
@@ -599,3 +600,6 @@ static int t_capital(void) {
   return bad;
 }
 const Test capital_tests[] = {{"capitals", t_capital}, {0}};
+#else
+const Test capital_tests[] = {{0}};
+#endif

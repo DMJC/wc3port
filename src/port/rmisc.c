@@ -14,7 +14,7 @@
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define I16(p, o) (*(s16 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
 #define crt_strncpy ORIG(0x00490b20, char *(__cdecl *)(char *, const char *, u32))
@@ -37,7 +37,7 @@
 #define g_ErrorMsg ((char *)0x004aa2a8)
 #define g_TypeRegistry ((void *)0x004ab360)
 #define g_ObjectList ((u8 *)0x004b2540)
-#define g_Sky GLOBAL(0x004a270c, u8 *)
+#define g_Sky GLOBAL(0x004a270c, u8 *P32)
 #define g_DefaultNear GLOBAL(0x004a7f0c, s32)
 #define g_DefaultFov GLOBAL(0x004a7f08, s32)
 
@@ -105,7 +105,7 @@ u8 *__thiscall Sky_Load(u8 *sky, u8 *iff) {
     Vec3_Normalize(v);
     I32(o, 0x28) = v[0]; I32(o, 0x2c) = v[1]; I32(o, 0x30) = v[2];
     s32 dist = rec[5];
-    if (((s32(__fastcall *)(u8 *))(*(void ***)o)[7])(o) == 0x46) I32(o, 0x7c) = dist;
+    if (((s32(__fastcall *)(u8 *))(*(void *P32 *P32 *)o)[7])(o) == 0x46) I32(o, 0x7c) = dist;
     else { crt_sprintf(g_ErrorMsg, (const char *)0x0049fe38, name); FatalError(g_ErrorMsg); }
     ObjectList_Add(PTR(sky, 0x20), o);
   }
@@ -155,6 +155,7 @@ const Hook rmisc_hooks[] = {
   {0},
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-tests (early). Every callee with side effects outside the
    object is a recorder; pointers into a side are logged as offsets. */
 static s32 fr(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
@@ -197,7 +198,7 @@ static u8 *__cdecl rec_spawn(const char *n) {
   u32 k = g_spawnk[g_side]++;
   if (g_spawnbits >> (k & 31) & 1 || g_spawnn[g_side] >= NOBJ) return 0;
   u8 *o = g_rs[g_side].obj[g_spawnn[g_side]++];
-  *(void ***)o = g_ovt;
+  *(void *P32 *P32 *)o = g_ovt;
   return o;
 }
 static void __thiscall rec_listadd(u8 *l, u8 *o) { alog(0x400); alog(soff(l)); alog(soff(o)); }
@@ -338,3 +339,6 @@ static int t_rload(void) {
 }
 
 const Test rmisc_tests[] = {{"renderer small", t_rsmall}, {"sky / dust load", t_rload}, {0}};
+#else
+const Test rmisc_tests[] = {{0}};
+#endif

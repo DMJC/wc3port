@@ -13,7 +13,7 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 
 #define Path_Build ORIG(0x00489980, void(__thiscall *)(char *, const char *, const char *, const char *))
 #define IffFile_ctor ORIG(0x004834e0, void(__fastcall *)(u8 *))
@@ -37,11 +37,11 @@
 #define Raster_SetColourMap ORIG(0x0047fbd0, void(__cdecl *)(const u8 *))
 #define Raster_FillTextured ORIG(0x0047fbf0, void(__cdecl *)(u8 *, s32, const s32 *, const u32 *, s32))
 #define Font_DrawString ORIG(0x004753e1, s32(__cdecl *)(u8 *, s32, s32, u8 *, const char *, const u8 *))
-#define g_Screen GLOBAL(0x0049f97c, u8 *)
-#define g_Palette GLOBAL(0x004b369c, u8 *)
+#define g_Screen GLOBAL(0x0049f97c, u8 *P32)
+#define g_Palette GLOBAL(0x004b369c, u8 *P32)
 #define g_UseCdPath GLOBAL(0x0049f708, u8)
 #define g_SubtitlesOn GLOBAL(0x004a4ba4, u8)
-#define g_Fonts GLOBAL(0x004a95d0, u8 **)
+#define g_Fonts GLOBAL(0x004a95d0, u8 *P32 *P32)
 #define g_Language GLOBAL(0x004a9720, s32)
 #define g_FrameTicks GLOBAL(0x004ab280, s32)
 #define TAG(a, b, c, d) ((u32)(a) | (u32)(b) << 8 | (u32)(c) << 16 | (u32)(d) << 24)
@@ -237,6 +237,7 @@ const Hook hudmsg_hooks[] = {
   {0, 0, 0}
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: a plaque, its message table, fonts and shapes in an arena;
    the IFF calls served by stubs that size the chunks and fill records */
 static u8 g_hm_ar[0x1400];
@@ -361,3 +362,6 @@ static int t_hudmsg(void) {
   return bad;
 }
 const Test hudmsg_tests[] = {{"hud messages", t_hudmsg}, {0}};
+#else
+const Test hudmsg_tests[] = {{0}};
+#endif

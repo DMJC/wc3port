@@ -9,26 +9,26 @@
 #include "trace.h"
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
-#define P(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(g, o) (*(void ***)(g))[(o) / 4]
+#define P(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(g, o) (*(void *P32 *P32 *)(g))[(o) / 4]
 
 typedef struct { u32 w[8]; } GEv;
 
-#define EVQ GLOBAL(0x004a7b48, u8 *)
+#define EVQ GLOBAL(0x004a7b48, u8 *P32)
 #define TOP GLOBAL(0x004a7b4c, s32)
-#define STACK ((u8 **)0x004b2000)
+#define STACK ((u8 *P32 *)0x004b2000)
 #define RD GLOBAL(0x004a7b50, s32)
 #define WR GLOBAL(0x004a7b54, s32)
 #define RING ((GEv *)0x004b19d8)
 #define CUR ((u32 *)0x004b1ee8)
-#define CAPTURE GLOBAL(0x004a7b58, u8 *)
+#define CAPTURE GLOBAL(0x004a7b58, u8 *P32)
 #define RFLAGS GLOBAL(0x004a7b60, u32)
 #define DRAW_ON GLOBAL(0x004a7b64, s32)
 #define HELD ((u32 *)0x004b1ed8)       /* the held key: code, modifiers, state */
 #define KEY ((u32 *)0x004b2018)        /* the key being read */
 #define KEYQ ((u32 *)0x004b2208)       /* the keyboard's queue (3 words each) */
 #define KEYQ_N GLOBAL(0x004a7e28, u32)
-#define POINTER GLOBAL(0x004b19a4, u8 *)
+#define POINTER GLOBAL(0x004b19a4, u8 *P32)
 #define SRC_DISP ((const char *)0x004a7bbc)
 #define SRC_GUMP ((const char *)0x004a7b0c)
 
@@ -314,7 +314,7 @@ u8 *__fastcall Dispatcher_ctor(u8 *d) {
   if (EVQ) FatalError((const char *)0x004a7b7c, SRC_DISP, 0x65);
   for (int i = 0; i < 5; i++) ((u32 *)STACK)[i] = 0;
   u8 *p = op_new(1);
-  GLOBAL(0x004a7b68, u8 *) = p ? Obj4706f0_ctor(p) : 0;
+  GLOBAL(0x004a7b68, u8 *P32) = p ? Obj4706f0_ctor(p) : 0;
   HELD[0] = 0;
   EVQ = d;
   return d;
@@ -418,7 +418,7 @@ u8 *__thiscall TightGump_ctor(u8 *t, s32 *answer) {
   X_GumpCtor(t, 0, 0, 0x100);
   *(u32 *)t = 0x0049d618;
   P(t, 0x44) = (u8 *)answer;
-  u8 *scr = GLOBAL(0x0049f97c, u8 *);
+  u8 *scr = GLOBAL(0x0049f97c, u8 *P32);
   I32(t, 0x2c) = I32(scr, 0xc);
   I32(t, 0x30) = I32(scr, 0x10);
   I32(t, 0x24) = 0;
@@ -465,7 +465,7 @@ void __fastcall Dispatcher_WaitTightDone(u8 *st) {
     u8 *volatile top = TOP == -1 ? 0 : STACK[TOP];
     if (*(volatile s32 *)(top + 0x48)) break;
     X_Process(EVQ);
-    u8 *o = GLOBAL(0x004a7dfc, u8 *);
+    u8 *o = GLOBAL(0x004a7dfc, u8 *P32);
     ((void(__fastcall *)(u8 *))VT(o, 0))(o);
   }
 }
@@ -497,22 +497,22 @@ s32 __cdecl Movie_GetBranchAnswer(u8 *g) {
 void __thiscall PtrList_Append(u8 *l, u8 *n) {
   *(u32 *)(n + 4) = 0;
   *(u32 *)(n + 8) = *(u32 *)(l + 8);
-  u8 *tail = *(u8 **)(l + 8);
-  if (tail) { *(u8 **)(tail + 4) = n; *(u8 **)(l + 8) = n; return; }
-  *(u8 **)(l + 4) = n;
-  *(u8 **)(l + 8) = n;
+  u8 *tail = *(u8 *P32 *)(l + 8);
+  if (tail) { *(u8 *P32 *)(tail + 4) = n; *(u8 *P32 *)(l + 8) = n; return; }
+  *(u8 *P32 *)(l + 4) = n;
+  *(u8 *P32 *)(l + 8) = n;
 }
 /* 0049a7b0: node unlinked (null: nothing) */
 void __thiscall PtrList_Remove(u8 *l, u8 *n) {
   if (!n) return;
-  u8 *prev = *(u8 **)(n + 8);
+  u8 *prev = *(u8 *P32 *)(n + 8);
   if (prev) *(u32 *)(prev + 4) = *(u32 *)(n + 4);
   else *(u32 *)(l + 4) = *(u32 *)(n + 4);
-  u8 *next = *(u8 **)(n + 4);
-  if (next) { *(u8 **)(next + 8) = prev; return; }
-  if (prev) { *(u32 *)(prev + 4) = 0; *(u8 **)(l + 8) = prev; return; }
+  u8 *next = *(u8 *P32 *)(n + 4);
+  if (next) { *(u8 *P32 *)(next + 8) = prev; return; }
+  if (prev) { *(u32 *)(prev + 4) = 0; *(u8 *P32 *)(l + 8) = prev; return; }
   *(u32 *)(l + 4) = 0;
-  *(u8 **)(l + 8) = prev;
+  *(u8 *P32 *)(l + 8) = prev;
 }
 /* 0049a810: every node deleted (its vtable slot 0 with 1), the list
    emptied; each node's next is read before its deletion */
@@ -520,10 +520,10 @@ void __fastcall PtrList_DeleteAll(u8 *l) {
   if (*(u32 *)(l + 4)) {
     u8 *n;
     do {
-      n = *(u8 **)(l + 4);
-      u8 *next = *(u8 **)(n + 4);
-      if (n) (**(void(__thiscall ***)(u8 *, u32))n)(n, 1);
-      *(u8 **)(l + 4) = next;
+      n = *(u8 *P32 *)(l + 4);
+      u8 *next = *(u8 *P32 *)(n + 4);
+      if (n) NAT(**(void(__thiscall *P32 *P32 *)(u8 *, u32))n)(n, 1);
+      *(u8 *P32 *)(l + 4) = next;
     } while (*(u32 *)(l + 4));
   }
   *(u32 *)(l + 8) = 0;
@@ -582,6 +582,7 @@ const Hook gumpcore_hooks[] = {
   {0x004826a0, (void *)GumpEvent_IsButton1Down, "GumpEvent_IsButton1Down"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: every hook against the original on the same random state */
 enum { GC_NG = 8, GC_GSZ = 0x60 };
 static u32 g_gc_seed, g_gc_fold, g_gc_npool, g_gc_qpops;
@@ -674,7 +675,7 @@ static void gc_setup(void) {
   for (int i = 0; i < GC_NG; i++) {
     u8 *g = g_gc_g[i];
     for (int o = 0; o < GC_GSZ; o += 4) I32(g, o) = (s32)gc_word();
-    *(u32 **)g = g_gc_vt;
+    *(u32 *P32 *)g = g_gc_vt;
     P(g, 4) = 0; P(g, 8) = 0; P(g, 0x10) = 0; P(g, 0x18) = 0; P(g, 0x1c) = 0;
     I32(g, 0xc) = gc_r(0, 9);
     I32(g, 0x20) = gc_rand() & 1 ? (s32)gc_type() : gc_rand() & 1 ? (s32)gc_word() : 0x1000 | (s32)(gc_rand() & 0x7f0);
@@ -696,8 +697,8 @@ static void gc_setup(void) {
   for (u32 i = 0; i < sizeof g_gc_st; i += 4) *(u32 *)(g_gc_st + i) = gc_word();
   for (u32 i = 0x4b19a8; i < 0x4b2400; i += 4) *(u32 *)i = gc_rand() & 1 ? (u32)gc_r(0, 0x40) : gc_word();
   for (int i = 0; i < 40; i++) RING[i].w[0] = gc_type();
-  POINTER = g_gc_ptr; *(u32 **)g_gc_ptr = g_gc_pvt; g_gc_ptr[8] = (u8)(gc_rand() % 3 ? 0 : gc_r(1, 255));
-  GLOBAL(0x004a7dfc, u8 *) = g_gc_tick; *(u32 **)g_gc_tick = g_gc_tvt;
+  POINTER = g_gc_ptr; *(u32 *P32 *)g_gc_ptr = g_gc_pvt; g_gc_ptr[8] = (u8)(gc_rand() % 3 ? 0 : gc_r(1, 255));
+  GLOBAL(0x004a7dfc, u8 *P32) = g_gc_tick; *(u32 *P32 *)g_gc_tick = g_gc_tvt;
   EVQ = gc_rand() % 4 ? g_gc_disp : 0;
   TOP = gc_r(-1, 5);
   for (int i = 0; i < 6; i++) STACK[i] = gc_gump0();
@@ -845,7 +846,7 @@ static int t_ptrlist(void) {
       u8 *l = b;   /* the list: 16 bytes at 0; nodes of 16 at 16.. */
       *(u32 *)(l + 4) = 0; *(u32 *)(l + 8) = 0;
       trace_begin(defs, 1);
-      for (int k = 1; k < 40; k++) *(void **)(b + 16 * k) = &g_trace_thunks[0];   /* (a vtable: its slot 0 the thunk) */
+      for (int k = 1; k < 40; k++) *(void *P32 *)(b + 16 * k) = &g_trace_thunks[0];   /* (a vtable: its slot 0 the thunk) */
       u8 in[40] = {0};   /* (members: a node appended twice would make a cycle) */
       int steps = 1 + PR() % 40;
       for (int k = 0; k < steps; k++) {
@@ -854,8 +855,8 @@ static int t_ptrlist(void) {
         u8 *n = b + 16 * ni;
         if (op < 4) { if (!in[ni]) { in[ni] = 1; ((void(__thiscall *)(u8 *, u8 *))(s ? (void *)PtrList_Append : (void *)0x0049a780))(l, n); } }
         else if (op < 7) {
-          u8 *m = *(u8 **)(l + 4);   /* a member (null when it is empty) */
-          for (u32 j = PR() % 4; j && m && *(u8 **)(m + 4); j--) m = *(u8 **)(m + 4);
+          u8 *m = *(u8 *P32 *)(l + 4);   /* a member (null when it is empty) */
+          for (u32 j = PR() % 4; j && m && *(u8 *P32 *)(m + 4); j--) m = *(u8 *P32 *)(m + 4);
           if (op == 6 && !(PR() & 3)) m = 0;
           if (m) in[(m - b) / 16] = 0;
           ((void(__thiscall *)(u8 *, u8 *))(s ? (void *)PtrList_Remove : (void *)0x0049a7b0))(l, m);
@@ -875,3 +876,6 @@ static int t_ptrlist(void) {
   return bad;
 }
 const Test gumpcore_tests[] = {{"gump core", t_gumpcore}, {"ptr list", t_ptrlist}, {0}};
+#else
+const Test gumpcore_tests[] = {{0}};
+#endif

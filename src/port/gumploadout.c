@@ -13,13 +13,13 @@
 #include "trace.h"
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
-#define P(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(g, o) (*(void ***)(g))[(o) / 4]
+#define P(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(g, o) (*(void *P32 *P32 *)(g))[(o) / 4]
 
 #define SRC_LO ((const char *)0x004a51b8)
-#define SCREEN GLOBAL(0x0049f97c, u8 *)
+#define SCREEN GLOBAL(0x0049f97c, u8 *P32)
 #define LANGUAGE GLOBAL(0x004a9720, s32)
-#define FONTS GLOBAL(0x004a95d0, u8 *)
+#define FONTS GLOBAL(0x004a95d0, u8 *P32)
 #define SND ((u8 *)0x004a9580)
 #define SND_MUTED GLOBAL(0x0049f280, s32)
 #define SND_VOLUME GLOBAL(0x0049f278, s32)
@@ -443,6 +443,7 @@ const Hook gumploadout_hooks[] = {
   {0x004622f0, (void *)LoadoutHardpointGump_OnTick, "LoadoutHardpointGump_OnTick"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: every hook against the original on the same random state */
 static u32 g_gl_seed, g_gl_fold, g_gl_ev[8], g_gl_vt[24];
 static u8 g_gl_g[0xc0], g_gl_f[0xa0], g_gl_pak[0xa0], g_gl_fonts[0x24], g_gl_parent[4];
@@ -521,7 +522,7 @@ static int t_gumploadout(void) {
     for (int s = 0; s < 2; s++) {
       g_gl_seed = seed; g_gl_fold = 0; g_gl_na = 0;
       for (int i = 0; i < 0xc0; i += 4) *(u32 *)(g_gl_g + i) = gl_rand() & 1 ? (u32)gl_r(-1, 9) : gl_word();
-      *(u32 **)g_gl_g = g_gl_vt;
+      *(u32 *P32 *)g_gl_g = g_gl_vt;
       for (int i = 0; i < 0xa0; i += 4) { *(u32 *)(g_gl_f + i) = gl_word(); *(u32 *)(g_gl_pak + i) = gl_word(); }
       I32(g_gl_f, 0x90) = gl_r(0, 0x30); I32(g_gl_f, 0x94) = gl_r(0, 999);
       for (int i = 0; i < 0x24; i += 4) *(u32 *)(g_gl_fonts + i) = gl_word();
@@ -585,3 +586,6 @@ static int t_gumploadout(void) {
   return bad;
 }
 const Test gumploadout_tests[] = {{"loadout gumps", t_gumploadout}, {0}};
+#else
+const Test gumploadout_tests[] = {{0}};
+#endif

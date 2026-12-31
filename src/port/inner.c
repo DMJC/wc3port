@@ -96,7 +96,7 @@ u8 *__thiscall Vt49be08_DeletingDtor(u8 *o, u32 flags) {
   return o;
 }
 /* 00425240 (vtable slot at 49bf4c): three dwords at out cleared */
-u32 *__stdcall Face_ZeroVector(u32 *out, u32 unused) {
+u32 *__stdcall Face_ZeroVector(THIS_(void *this_unused) u32 *out, u32 unused) {
   out[0] = 0;
   out[1] = 0;
   out[2] = 0;
@@ -106,9 +106,9 @@ u32 *__stdcall Face_ZeroVector(u32 *out, u32 unused) {
    sub-instance at +0x18 (its slot 8), false without one. Only al is the
    result: the original clears no more of eax. */
 u8 __thiscall SuprTri_HitTestSubInstance(u8 *o, u32 a, u32 b, u32 c, u32 d) {
-  u8 *sub = *(u8 **)(o + 0x18);
+  u8 *sub = *(u8 *P32 *)(o + 0x18);
   if (!sub) return 0;
-  return (*(u8(__thiscall **)(u8 *, u32, u32, u32, u32))(*(u8 **)sub + 0x20))(sub, a, b, c, d);
+  return NAT(*(u8(__thiscall *P32 *)(u8 *, u32, u32, u32, u32))(*(u8 *P32 *)sub + 0x20))(sub, a, b, c, d);
 }
 /* 00434ee0: the object killed: when the type registry (4ab360) accepts
    it (4560a0), the flag at 4a2c90 cleared and the object list (4b2540)
@@ -125,13 +125,13 @@ void __fastcall TerrainObjects_UpdateBucket(u8 *o) {
 /* 0044b850: Weapons_InitFields (44b840) with the same object; one argument popped */
 void __thiscall Weapons_InitFieldsArg(u8 *o, u32 unused) { ORIG(0x0044b840, void(__thiscall *)(u8 *))(o); }
 /* 004563d0: LocalFree */
-u32 __cdecl Mem_LocalFree(void *p) { return (*(u32(__stdcall **)(void *))0x004b534c)(p); }
+u32 __cdecl Mem_LocalFree(void *p) { return NAT(*(u32(__stdcall *P32 *)(void *))0x004b534c)(p); }
 /* 00470450 (atexit, from 470410): the object at 4a5adc released (its slot 2), once */
 void __cdecl App_ReleaseObject4a5adc(void) {
-  u8 *p = *(u8 **)0x004a5adc;
+  u8 *p = *(u8 *P32 *)0x004a5adc;
   if (!p) return;
   D32(0x004a5adc) = 0;
-  (*(void(__thiscall **)(u8 *))(*(u8 **)p + 8))(p);
+  NAT(*(void(__thiscall *P32 *)(u8 *))(*(u8 *P32 *)p + 8))(p);
 }
 /* 004826e0 ScreenBase_Update (vtables 49c760, 49d650): the current
    screen (4b2000[4a7b4c]) checked (FatalError without one), its 4812e0(0)
@@ -142,7 +142,7 @@ void __fastcall ScreenBase_Update(u8 *o) {
   u32 scr = 0;
   if ((s32)D32(0x004a7b4c) != -1) scr = D32(0x004b2000 + 4 * D32(0x004a7b4c));
   ORIG(0x004812e0, void(__thiscall *)(u32, u32))(scr, 0);
-  (*(void(__thiscall **)(u8 *))(*(u8 **)o + 4))(o);
+  NAT(*(void(__thiscall *P32 *)(u8 *))(*(u8 *P32 *)o + 4))(o);
 }
 /* 00482f90 App_WaitForMessage: the pump (482fb0(0, 1)) until it gives one */
 u32 __cdecl App_WaitForMessage(void) {
@@ -155,7 +155,7 @@ u32 __cdecl App_WaitForMessage(void) {
    +0x88 freed, node by node (each node's first dword the next) */
 void __fastcall IffFile_FreeChain(u8 *o) {
   while (*(u32 *)(o + 0x88)) {
-    u32 *n = *(u32 **)(o + 0x88);
+    u32 *n = *(u32 *P32 *)(o + 0x88);
     u32 next = *n;
     op_delete_(n);
     *(u32 *)(o + 0x88) = next;
@@ -185,6 +185,7 @@ const Hook inner_hooks[] = {
   {0}
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- tests: each function as the original and as the port, through the
    call tracer (every callee stubbed), on a random object; compared: the
    call log, the object, eax (al for the bool), and the data section */
@@ -305,3 +306,6 @@ static int t_inner(void) {
   return bad;
 }
 const Test inner_tests[] = {{"inner functions", t_inner}, {0}};
+#else
+const Test inner_tests[] = {{0}};
+#endif

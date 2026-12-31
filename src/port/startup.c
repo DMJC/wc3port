@@ -12,18 +12,18 @@
 #include "trace.h"
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
-#define P(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define P(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define B(a) GLOBAL(a, u8)
 
 #define LANGUAGE GLOBAL(0x004a9720, s32)
 #define MODE GLOBAL(0x004a3580, s32)
 #define CD GLOBAL(0x0049f72c, s32)
-#define FILES ((u8 **)0x004a95d8)     /* the seven tree files */
+#define FILES ((u8 *P32 *)0x004a95d8)     /* the seven tree files */
 #define LINE_POS GLOBAL(0x004a95f4, s32)
 #define LINE ((char *)0x004a95f8)
 #define HINST GLOBAL(0x004a5aa8, u32)
-#define PRIMARY GLOBAL(0x004a3294, u8 *)
-#define BACK GLOBAL(0x004a3298, u8 *)
+#define PRIMARY GLOBAL(0x004a3294, u8 *P32)
+#define BACK GLOBAL(0x004a3298, u8 *P32)
 #define DIB_MODE B(0x0049f984)
 #define NO_FLIP B(0x0049f98c)
 #define STILL_DRAWING 0x8876021cu
@@ -36,13 +36,13 @@ typedef int(__stdcall *DeleteObject_t)(u32);
 typedef s32(__stdcall *GetWindowLongA_t)(u32, int);
 typedef int(__stdcall *GetSystemMetrics_t)(int);
 typedef int(__stdcall *SetWindowPos_t)(u32, u32, int, int, int, int, u32);
-#define LoadStringA GLOBAL(0x004b5428, LoadStringA_t)
-#define CreateMutexA GLOBAL(0x004b5364, CreateMutexA_t)
-#define GetLastError_ GLOBAL(0x004b5378, GetLastError_t)
-#define DeleteObject GLOBAL(0x004b52ec, DeleteObject_t)
-#define GetWindowLongA GLOBAL(0x004b5438, GetWindowLongA_t)
-#define GetSystemMetrics GLOBAL(0x004b5430, GetSystemMetrics_t)
-#define SetWindowPos GLOBAL(0x004b542c, SetWindowPos_t)
+#define LoadStringA NAT(GLOBAL(0x004b5428, LoadStringA_t P32))
+#define CreateMutexA NAT(GLOBAL(0x004b5364, CreateMutexA_t P32))
+#define GetLastError_ NAT(GLOBAL(0x004b5378, GetLastError_t P32))
+#define DeleteObject NAT(GLOBAL(0x004b52ec, DeleteObject_t P32))
+#define GetWindowLongA NAT(GLOBAL(0x004b5438, GetWindowLongA_t P32))
+#define GetSystemMetrics NAT(GLOBAL(0x004b5430, GetSystemMetrics_t P32))
+#define SetWindowPos NAT(GLOBAL(0x004b542c, SetWindowPos_t P32))
 
 #define FatalError ORIG(0x004702b0, void(__cdecl *)(const char *, ...))
 #define crt_printf ORIG(0x00491000, s32(__cdecl *)(const char *, ...))
@@ -104,7 +104,7 @@ void __cdecl Keymap_Load(void) {
 }
 static int ctype(s8 c, int m) {
   if (GLOBAL(0x004a82ec, s32) > 1) return crt_isctype(c, m);
-  return GLOBAL(0x004a80e0, u16 *)[c] & m;
+  return GLOBAL(0x004a80e0, u16 *P32)[c] & m;
 }
 /* 00403e90: the switches (-C cd, -D dead zone or no ..., -H, -L language,
    -M mission or Mitchell, -N no interlace / no pixel doubling, -S safe or
@@ -361,16 +361,16 @@ s32 __cdecl Game_FindCD(void) {
 /* 004049b0: the video, the open movie and the sound let go */
 typedef u32(__stdcall *Imp1)(u32);
 void __cdecl App_Shutdown(void) {
-  GLOBAL(0x004b53cc, Imp1)(GLOBAL(0x004b53c8, Imp1)(0x20));
+  NAT(GLOBAL(0x004b53cc, Imp1 P32))(NAT(GLOBAL(0x004b53c8, Imp1 P32))(0x20));
   if (GLOBAL(0x0049f978, u32)) DeleteObject(GLOBAL(0x0049f978, u32));
   GLOBAL(0x0049f978, u32) = 0;
   ORIG(0x00404cb0, u8(__cdecl *)(void))();
-  u8 *m = GLOBAL(0x004a3a74, u8 *);
+  u8 *m = GLOBAL(0x004a3a74, u8 *P32);
   if (m) {
     ORIG(0x00444b30, void(__fastcall *)(u8 *))(m);
     ORIG(0x00490810, void(__cdecl *)(void *))(m);
   }
-  GLOBAL(0x004a3a74, u8 *) = 0;
+  GLOBAL(0x004a3a74, u8 *P32) = 0;
   ORIG(0x0041e200, u8(__cdecl *)(void))();
   ORIG(0x00430ec0, u8(__cdecl *)(void))();
 }
@@ -385,12 +385,12 @@ u8 __cdecl App_CheckSingleInstance(u32 hinst) {
 typedef u32(__stdcall *Com0)(u8 *);
 typedef u32(__stdcall *Com2)(u8 *, u32, u32);
 typedef u32(__stdcall *ComLock)(u8 *, void *, void *, u32, u32);
-#define COM(o, off, T) ((T)(*(void ***)(o))[(off) / 4])
+#define COM(o, off, T) ((T)(*(void *P32 *P32 *)(o))[(off) / 4])
 /* 00404a70: the drawing surface's memory (the DIB's, or the back or primary
    surface locked; its pitch into 4a32ac) */
 u8 *__cdecl Video_LockSurface(void) {
   u8 desc[0x6c];
-  if (DIB_MODE) return GLOBAL(0x0049f968, u8 *);
+  if (DIB_MODE) return GLOBAL(0x0049f968, u8 *P32);
   u8 *s = BACK;
   if (NO_FLIP || !s) s = PRIMARY;
   I32(desc, 0) = 0x6c;
@@ -414,11 +414,11 @@ u8 __cdecl Video_UnlockSurface(void) {
     return 1;
   }
   if (!NO_FLIP && BACK) {
-    ((u32(__stdcall *)(u8 *, u32))(*(void ***)BACK)[0x80 / 4])(BACK, 0);
+    ((u32(__stdcall *)(u8 *, u32))(*(void *P32 *P32 *)BACK)[0x80 / 4])(BACK, 0);
     while (COM(PRIMARY, 0x2c, Com2)(PRIMARY, 0, 0) == STILL_DRAWING) {}
     return 1;
   }
-  ((u32(__stdcall *)(u8 *, u32))(*(void ***)PRIMARY)[0x80 / 4])(PRIMARY, 0);
+  ((u32(__stdcall *)(u8 *, u32))(*(void *P32 *P32 *)PRIMARY)[0x80 / 4])(PRIMARY, 0);
   return 1;
 }
 /* 00404b90: a captioned window resized to anything but 320x240 or 640x480
@@ -458,6 +458,17 @@ static double g_gm_e, g_gm_x;
 void __cdecl Video_BuildGammaTable(s32 g) {
   if (g <= 0) g = 1;
   g_gm_g = g;
+#if defined(__x86_64__)   /* (the same operations in C: _CIpow is pow, the products 53-bit as the x87's) */
+  g_gm_e = g_gm_64 / g_gm_g;
+  g_gm_x = 0;
+  for (int i = 0; i < 0x100; i++) {
+    s32 n = (s32)(s64)__builtin_floor(__builtin_pow(g_gm_x, g_gm_e) * g_gm_256 + g_gm_half);
+    if (n >= 0xfd) n = 0xfd;
+    ((u8 *)0x004aabf8)[i] = (u8)n;
+    g_gm_x += g_gm_step;
+  }
+  (void)g_gm_pow; (void)g_gm_floor; (void)g_gm_ftol; (void)g_gm_fdiv;
+#else
   if (!GLOBAL(0x004a835c, s32)) __asm__ volatile("fldl %1\n\tfidivl %2\n\tfstpl %0" : "=m"(g_gm_e) : "m"(g_gm_64), "m"(g_gm_g) : "memory");
   else __asm__ volatile("fldl %1\n\tpushl %2\n\tcalll *%3\n\tfstpl %0" : "=m"(g_gm_e) : "m"(g_gm_64), "m"(g_gm_g), "m"(g_gm_fdiv) : "eax", "ecx", "edx", "memory", "cc");
   g_gm_x = 0;
@@ -471,6 +482,7 @@ void __cdecl Video_BuildGammaTable(s32 g) {
     ((u8 *)0x004aabf8)[i] = (u8)n;
     g_gm_x += g_gm_step;
   }
+#endif
 }
 #define JS(a) GLOBAL(a, s32)
 #define Joystick_Detect ORIG(0x00482a70, u8(__cdecl *)(void))
@@ -543,9 +555,9 @@ void __thiscall Joystick_Calibrate(u8 *unused, s32 which) {
    argument goes in a register whose high half still holds the object's
    address: so it is passed), and the first time, its release at exit */
 void __thiscall Screen_SetMode(u8 *scr, u32 mode, u32 flags) {
-  ((void(__thiscall *)(u8 *, u32, u32))(*(void ***)scr)[0])(scr, ((u32)scr & 0xffff0000u) | (u16)mode, flags);
+  ((void(__thiscall *)(u8 *, u32, u32))(*(void *P32 *P32 *)scr)[0])(scr, ((u32)scr & 0xffff0000u) | (u16)mode, flags);
   if (!B(0x004a5ae0)) {
-    GLOBAL(0x004a5adc, u8 *) = scr;
+    GLOBAL(0x004a5adc, u8 *P32) = scr;
     ORIG(0x00490a00, s32(__cdecl *)(void *))((void *)0x00470450);
     B(0x004a5ae0) = 1;
   }
@@ -585,6 +597,7 @@ const Hook startup_hooks[] = {
   {0x0040f680, (void *)Pointer_Create, "Pointer_Create"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: every hook against the original on the same random state */
 static u32 g_su_seed, g_su_fold, g_su_lvt[40], g_su_cnt, g_su_still;
 static u8 g_su_files[7][0x80], g_su_pool[4][0x130], g_su_surf[2][8];
@@ -739,9 +752,9 @@ static int t_startup(void) {
         FILES[k] = g_su_files[k];
       }
       for (int i = 0; i < 0x180; i++) g_su_ctype[i] = (u16)su_rand();
-      GLOBAL(0x004a80e0, u16 *) = g_su_ctype + 0x80;
+      GLOBAL(0x004a80e0, u16 *P32) = g_su_ctype + 0x80;
       GLOBAL(0x004a82ec, s32) = su_r(1, 2);
-      for (int k = 0; k < 2; k++) { *(u32 **)g_su_surf[k] = g_su_lvt; }
+      for (int k = 0; k < 2; k++) { *(u32 *P32 *)g_su_surf[k] = g_su_lvt; }
       PRIMARY = g_su_surf[0];
       BACK = su_rand() & 1 ? g_su_surf[1] : 0;
       for (int k = 0; k < 7; k++) GLOBAL(iat[k], u32) = (u32)g_trace_thunks[T0 + k];
@@ -872,7 +885,7 @@ static s32 sm_atexit(u32 ecx, const u32 *a) { g_sm_fold = g_sm_fold * 31 + a[0];
 static int t_screen_mode(void) {
   static const TraceDef defs[] = {{0x00490a00, 1, 0, 1, 0, 0, sm_atexit}, {0, 2, 1, 0, 0, 0, sm_method}};
   g_sm_vt[0] = (u32)g_trace_thunks[1];
-  *(u32 **)g_sm_obj = g_sm_vt;
+  *(u32 *P32 *)g_sm_obj = g_sm_vt;
   u8 keepb = B(0x004a5ae0);
   u32 keepw = GLOBAL(0x004a5adc, u32);
   int bad = 0;
@@ -898,3 +911,6 @@ static int t_screen_mode(void) {
   return bad;
 }
 const Test startup_tests[] = {{"startup", t_startup}, {"gamma and joystick calibration", t_gamma_joystick}, {"screen mode", t_screen_mode}, {0}};
+#else
+const Test startup_tests[] = {{0}};
+#endif

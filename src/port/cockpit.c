@@ -23,8 +23,8 @@
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U32(p, o) (*(u32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(o, off, T) ((T)((*(void ***)(o))[(off) / 4]))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(o, off, T) ((T)((*(void *P32 *P32 *)(o))[(off) / 4]))
 #define TAG(a, b, c, d) ((u32)(a) | (u32)(b) << 8 | (u32)(c) << 16 | (u32)(d) << 24)   /* "INFO" in file order */
 
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
@@ -70,16 +70,16 @@
 #define Shape_FrameCount ORIG(0x00475dfe, s32(__cdecl *)(u8 *))
 
 #define g_ShapesLoaded GLOBAL(0x004a2204, u8)       /* target shapes read */
-#define g_CockpitShapes GLOBAL(0x004a2208, u8 **)   /* 0x65 slots; 0x3c-0x60 target shapes */
-#define g_CockpitDeath GLOBAL(0x004a220c, u8 *)
+#define g_CockpitShapes GLOBAL(0x004a2208, u8 *P32 *P32)   /* 0x65 slots; 0x3c-0x60 target shapes */
+#define g_CockpitDeath GLOBAL(0x004a220c, u8 *P32)
 #define g_CommPage GLOBAL(0x004a2210, u32)          /* page to restore after the comm video */
 #define g_StaticFrame GLOBAL(0x004a2214, s32)
 #define g_NoInstruments GLOBAL(0x004a2df4, u8)
 #define g_CockpitName ((const char *)0x004b17d8)
 #define g_PathCockpits ((const void *)0x004a9e20)
-#define g_Fonts GLOBAL(0x004a95d0, u8 **)
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
-#define g_Mission GLOBAL(0x004a41ac, u8 *)
+#define g_Fonts GLOBAL(0x004a95d0, u8 *P32 *P32)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
+#define g_Mission GLOBAL(0x004a41ac, u8 *P32)
 #define g_Key GLOBAL(0x004a9b80, s32)
 #define g_KeyMods GLOBAL(0x004a9b84, s32)
 #define g_VduPage GLOBAL(0x004b15bc, u8)
@@ -89,7 +89,7 @@
 #define g_SoundVolume GLOBAL(0x004a3a84, s32)
 #define g_Sound ((u8 *)0x004a9580)
 #define g_VduCamera ((u8 *)0x004aab18)
-#define g_Screen GLOBAL(0x0049f97c, u8 *)
+#define g_Screen GLOBAL(0x0049f97c, u8 *P32)
 #define g_FrameTime GLOBAL(0x004ab280, s32)
 #define g_HideCockpit GLOBAL(0x004a2d98, u8)
 #define g_ShowSpecial GLOBAL(0x004a2d90, u8)
@@ -103,7 +103,7 @@
 void __cdecl Cockpit_LoadShapes(u8 *f) {
   s32 rec[2], last = 0;   /* "last good" is an uninitialised slot in the original until the first record */
   g_NoInstruments = 0;
-  g_CockpitShapes = (u8 **)op_new(0x194);
+  g_CockpitShapes = (u8 *P32 *)op_new(0x194);
   for (int i = 0; i < 0x65; i++) g_CockpitShapes[i] = 0;
   while (I32(f, 0x90) + I32(f, 0x94) + 8 > I32(f, 0x60)) {
     File_Read(f, rec, 8);
@@ -293,7 +293,7 @@ void __thiscall Cockpit_LoadInstruments(u8 *c, u8 *f) {
       default: break;
     }
     if (!in) FatalErrorF((const char *)0x004a2488, (u32)t);   /* "Cockpit instrument type %ld could not be created" */
-    else *(u8 **)PTR(c, 0xa4) = in;
+    else *(u8 *P32 *)PTR(c, 0xa4) = in;
     if (t == 0x18) { PTR(c, 8) = in; I32(in, 0x40) = 0; }
     PTR(c, 0xa4) += 4;
   }
@@ -319,7 +319,7 @@ void __thiscall Cockpit_ReadTexts(u8 *c, u8 *f) {
       U8(p, 0x14) = t;
       CockpitText_Read(p, f, c);
     }
-    *(u8 **)PTR(c, 0xb0) = p;
+    *(u8 *P32 *)PTR(c, 0xb0) = p;
     PTR(c, 0xb0) += 4;
   }
   SKIP(f);
@@ -402,19 +402,19 @@ void __fastcall Cockpit_dtor(u8 *c) {
   g_CockpitDeath = 0;
   PTR(c, 0xb0) = PTR(c, 0xac);
   for (s32 i = 0; i < I32(c, 0xa8); i++) {
-    op_delete(*(u8 **)PTR(c, 0xb0));
-    *(u8 **)PTR(c, 0xb0) = 0;
+    op_delete(*(u8 *P32 *)PTR(c, 0xb0));
+    *(u8 *P32 *)PTR(c, 0xb0) = 0;
     PTR(c, 0xb0) += 4;
   }
   op_delete(PTR(c, 0xac));
   PTR(c, 0xa4) = PTR(c, 0xa0);
   PTR(c, 0xac) = 0;
   for (s32 i = 0; i < I32(c, 0x9c); i++) {
-    u8 *in = *(u8 **)PTR(c, 0xa4);
+    u8 *in = *(u8 *P32 *)PTR(c, 0xa4);
     if (in) VT(in, 0, void(__fastcall *)(u8 *))(in);
-    in = *(u8 **)PTR(c, 0xa4);
+    in = *(u8 *P32 *)PTR(c, 0xa4);
     if (in) { PTR(in, 0) = (u8 *)0x0049bc30; Instrument_Release(in); op_delete(in); }
-    *(u8 **)PTR(c, 0xa4) = 0;
+    *(u8 *P32 *)PTR(c, 0xa4) = 0;
     PTR(c, 0xa4) += 4;
   }
   op_delete(PTR(c, 0xa0)); PTR(c, 0xa0) = 0;
@@ -572,7 +572,7 @@ static u8 page_up(u8 *c, u8 pgi, u8 *vis) {
 void __fastcall Cockpit_DrawInstruments(u8 *c) {
   PTR(c, 0xa4) = PTR(c, 0xa0);
   for (s32 i = 0; i < I32(c, 0x9c); i++, PTR(c, 0xa4) += 4) {
-    u8 *in = *(u8 **)PTR(c, 0xa4), vis = 1;
+    u8 *in = *(u8 *P32 *)PTR(c, 0xa4), vis = 1;
     if (!in) continue;
     if (U8(in, 0x20) != 0xff && !page_up(c, U8(in, 0x20), &vis)) continue;
     u8 t = U8(in, 0x18);
@@ -580,24 +580,24 @@ void __fastcall Cockpit_DrawInstruments(u8 *c) {
     else if (t == 0x11) {   /* the type 0x11 shape is only shown with instruments off: free it */
       vis = 0;
       Mem_Free(PTR(in, 0x14));
-      PTR(*(u8 **)PTR(c, 0xa4), 0x14) = 0;
-      in = *(u8 **)PTR(c, 0xa4);
+      PTR(*(u8 *P32 *)PTR(c, 0xa4), 0x14) = 0;
+      in = *(u8 *P32 *)PTR(c, 0xa4);
       if (in) { PTR(in, 0) = (u8 *)0x0049bc30; Instrument_Release(in); op_delete(in); }
-      *(u8 **)PTR(c, 0xa4) = 0;
+      *(u8 *P32 *)PTR(c, 0xa4) = 0;
     }
-    if (vis) { in = *(u8 **)PTR(c, 0xa4); VT(in, 4, void(__fastcall *)(u8 *))(in); }
+    if (vis) { in = *(u8 *P32 *)PTR(c, 0xa4); VT(in, 4, void(__fastcall *)(u8 *))(in); }
   }
 }
 /* 0041b620 */
 void __fastcall Cockpit_DrawTexts(u8 *c) {
   PTR(c, 0xb0) = PTR(c, 0xac);
   for (s32 i = 0; i < I32(c, 0xa8); i++, PTR(c, 0xb0) += 4) {
-    u8 *t = *(u8 **)PTR(c, 0xb0), vis = 1;
+    u8 *t = *(u8 *P32 *)PTR(c, 0xb0), vis = 1;
     if (U8(t, 0x15) != 0xff && !page_up(c, U8(t, 0x15), &vis)) continue;
     if (g_NoInstruments) vis = 0;
     if (!vis) continue;
     VT(t, 0, void(__fastcall *)(u8 *))(t);
-    t = *(u8 **)PTR(c, 0xb0);
+    t = *(u8 *P32 *)PTR(c, 0xb0);
     VT(t, 4, void(__thiscall *)(u8 *, u8 *))(t, PTR(c, 0xb4));
   }
 }
@@ -630,6 +630,7 @@ const Hook cockpit_hooks[] = {
   {0}};
 
 #include "trace.h"
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: a cockpit with fake pages / VDUs / instruments / texts, and a
    fake IFF stream (chunk lengths and values shaped by the current tag) */
 static u8 g_ck_c[0xc0], g_ck_pages[0x100], g_ck_vdus[0x80], g_ck_cycle[0x40], g_ck_inst[6][0x90], g_ck_insts[0x20],
@@ -851,3 +852,6 @@ static int t_cockpit(void) {
   return bad;
 }
 const Test cockpit_tests[] = {{"cockpit", t_cockpit}, {0}};
+#else
+const Test cockpit_tests[] = {{0}};
+#endif

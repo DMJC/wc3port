@@ -25,10 +25,10 @@
 #define NEXT_STATE GLOBAL(0x004a3590, s32)
 #define HALT GLOBAL(0x004a3594, s32)
 #define GUMP_TOP GLOBAL(0x004a7b4c, s32)
-#define GUMP_STACK ((u8 **)0x004b2000)
-#define EVQ GLOBAL(0x004a7b48, u8 *)
-#define ANIM GLOBAL(0x004a7dfc, u8 *)
-#define POINTER GLOBAL(0x004b19a4, u8 *)
+#define GUMP_STACK ((u8 *P32 *)0x004b2000)
+#define EVQ GLOBAL(0x004a7b48, u8 *P32)
+#define ANIM GLOBAL(0x004a7dfc, u8 *P32)
+#define POINTER GLOBAL(0x004b19a4, u8 *P32)
 #define SCENE ((u8 *)0x004b0608)
 #define SOUNDS ((u8 *)0x004a9580)
 #define SHIP_COUNT GLOBAL(0x004a9ae0, s32)
@@ -211,7 +211,7 @@ static void read_code(u8 *iff, s32 line) {
   I32(iff, 0x60) = ((I32(iff, 0x90) + 1) & ~1) + I32(iff, 0x94) + 8;
 }
 static s32 in_form(u8 *iff, u32 tag) {
-  u8 *f = *(u8 **)(iff + 0x88);
+  u8 *f = *(u8 *P32 *)(iff + 0x88);
   return f && U32(f, 0xc) == tag;
 }
 /* a script form (INIT or EXIT) run and dropped */
@@ -251,7 +251,7 @@ void __cdecl Gameflow_RunInline(u32 w, ...) {
 /* 00436510: each GUMP form's CODE stored once, its start in the gump (+0x44) */
 void __cdecl Gameflow_LoadGumpCode(u8 *iff, u8 *scene) {
   u8 *g = 0;   /* (the original's is an uninitialised local until the first _ID_) */
-  if (U32(*(u8 **)(iff + 0x88), 0xc) != T_ACTV && !IffFile_FindForm(iff, T_ACTV, 0)) return;
+  if (U32(*(u8 *P32 *)(iff + 0x88), 0xc) != T_ACTV && !IffFile_FindForm(iff, T_ACTV, 0)) return;
   if (!IffFile_FindForm(iff, T_GUMP, 1)) { IffFile_ExitForm(iff); return; }
   do {
     if (IffFile_FindChunk(iff, T_ID, 0)) {
@@ -288,13 +288,13 @@ u32 __cdecl Int_ToTag4(s32 n) {
 
 /* 004361f0: out of a numbered (room) form */
 void __cdecl Iff_ExitNumberedForm(u8 *iff) {
-  s32 t = I32(*(u8 **)(iff + 0x88), 0xc);
+  s32 t = I32(*(u8 *P32 *)(iff + 0x88), 0xc);
   if (t >= 0x30303030 && t <= 0x39393939) IffFile_ExitForm(iff);
 }
 
 /* 00436160: into ROOM / <room number> */
 void __cdecl Gameflow_FindRoom(u8 *iff, s32 room) {
-  if (U32(*(u8 **)(iff + 0x88), 0xc) != T_ROOM && !IffFile_FindForm(iff, T_ROOM, 0)) return;
+  if (U32(*(u8 *P32 *)(iff + 0x88), 0xc) != T_ROOM && !IffFile_FindForm(iff, T_ROOM, 0)) return;
   u32 t = X_ToTag4(room);
   if (t == 0xffffffffu) { File_Close(iff); FatalError((const char *)0x004a37a0, room, SRC_GF, 0x3f9); }
   if (!IffFile_FindForm(iff, t, 0)) { File_Close(iff); FatalError((const char *)0x004a3770, room, SRC_GF, 0x3ff); }
@@ -465,7 +465,7 @@ static void gump_event(u8 *top, s32 id, u32 a, u32 b, u32 c, const char *err, s3
 }
 static void push(u32 v) { X_Push(ACC, v); }
 static u32 pop(void) { return X_Pop(ACC); }
-static s32 hp_status(u8 *ship, s32 o) { return I32(*(u8 **)(ship + 8) + o, 0x1c); }
+static s32 hp_status(u8 *ship, s32 o) { return I32(*(u8 *P32 *)(ship + 8) + o, 0x1c); }
 
 /* 0045df30: from ip, at most n commands (n < 0: to the end marker); the ip returned */
 s32 __cdecl Gameflow_ExecuteCommand(s32 ip, s32 n) {
@@ -609,7 +609,7 @@ s32 __cdecl Gameflow_ExecuteCommand(s32 ip, s32 n) {
           a = X_Decode(&ip);
           if (!top) break;
           u8 *g = Gump_FindById(top, (s32)a);
-          if (g) (*(void(__fastcall **)(u8 *))(*(u8 **)g + (op == 0x37 ? 0x38 : 0x3c)))(g);
+          if (g) NAT(*(void(__fastcall *P32 *)(u8 *))(*(u8 *P32 *)g + (op == 0x37 ? 0x38 : 0x3c)))(g);
           else if (op == 0x37) FatalError((const char *)0x004a4dfc, a, SRC_EC, 0x473);
           else FatalError((const char *)0x004a4db8, a, SRC_EC, 0x48e);
           REGS[2] = 1;
@@ -621,7 +621,7 @@ s32 __cdecl Gameflow_ExecuteCommand(s32 ip, s32 n) {
           u8 *g = Gump_FindById(top, (s32)a);
           if (!g) { FatalError((const char *)0x004a4d68, a, SRC_EC, 0x4b1); break; }
           if (I32(g, 0x48) != 2) break;
-          (*(void(__thiscall **)(u8 *, u32))(*(u8 **)g + 0x48))(g, b);
+          NAT(*(void(__thiscall *P32 *)(u8 *, u32))(*(u8 *P32 *)g + 0x48))(g, b);
           REGS[2] = 1;
           break;
         }
@@ -636,13 +636,13 @@ s32 __cdecl Gameflow_ExecuteCommand(s32 ip, s32 n) {
           a = X_Decode(&ip); b = X_Decode(&ip); c = X_Decode(&ip);
           if ((s32)a < 0 || (s32)a >= SHIP_COUNT || (s32)b < 0) break;
           if ((s32)b >= I32(GameShips_Get((s32)a), 4) || (s32)c < 0 || (s32)c >= 3) break;
-          I32(*(u8 **)(GameShips_Get((s32)a) + 8) + b * 0x20, 0x1c) = (s32)c;
+          I32(*(u8 *P32 *)(GameShips_Get((s32)a) + 8) + b * 0x20, 0x1c) = (s32)c;
           break;
         case 0x4b:   /* a hardpoint's weapon */
           a = X_Decode(&ip); b = X_Decode(&ip); c = X_Decode(&ip); d = X_Decode(&ip);
           if ((s32)a < 0 || (s32)a >= SHIP_COUNT || (s32)b < 0) break;
           if ((s32)b >= I32(GameShips_Get((s32)a), 4) || (s32)c < 0 || (s32)c >= ARMORY_COUNT) break;
-          Hardpoint_SetWeapon(*(u8 **)(GameShips_Get((s32)a) + 8) + b * 0x20, c, d);
+          Hardpoint_SetWeapon(*(u8 *P32 *)(GameShips_Get((s32)a) + 8) + b * 0x20, c, d);
           break;
         case 0x4c: case 0x4d:
           a = X_Decode(&ip);
@@ -680,7 +680,7 @@ s32 __cdecl Gameflow_ExecuteCommand(s32 ip, s32 n) {
           X_RunInline(OP(0x38), 7, END);
           X_RunInline(OP(0x37), (u32)-3, END);
           I32(top, 0x40) = 1;
-          (*(void(__fastcall **)(u8 *))*(u8 **)ANIM)(ANIM);
+          NAT(*(void(__fastcall *P32 *)(u8 *))*(u8 *P32 *)ANIM)(ANIM);
           x = Game_ChangeCD(a);
           REGS[0xb] = x > 0;
           if (REGS[0xb] == 0) {
@@ -795,7 +795,7 @@ static void load_room(u8 *scn, u8 *stg, u8 *pal, s32 fatal) {
     X_FindRoom(scn, REGS[3]);
     Room_LoadExtras(SCENE, scn, pal);
   }
-  BaseGumpStack_Push(EVQ, U32(*(u8 **)SCENE, 8));
+  BaseGumpStack_Push(EVQ, U32(*(u8 *P32 *)SCENE, 8));
 }
 
 /* 00435300: the scene's rooms run until the script halts */
@@ -858,7 +858,7 @@ void __cdecl Gameflow_LoadScenes(void) {
       Pointer_Show(POINTER);
       GLOBAL(0x004a3574, u8) = 0;
     }
-    (*(void(__fastcall **)(u8 *))*(u8 **)ANIM)(ANIM);
+    NAT(*(void(__fastcall *P32 *)(u8 *))*(u8 *P32 *)ANIM)(ANIM);
     GLOBAL(0x004a4048, u8) = 0;
     if (GLOBAL(0x0049f284, s32)) Gump_ResumeSoundsTree(top_gump());
     if (GLOBAL(0x004a3a94, u8)) Sound_439440(SOUNDS, room);
@@ -960,6 +960,7 @@ const Hook gameflow_hooks[] = {
   {0x0045df30, (void *)Gameflow_ExecuteCommand, "Gameflow_ExecuteCommand"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test 1: the interpreter. Scripts are generated so that every
    jump lands on a command (the return stack holds command starts, a
    skipped word is a no-op), indexes stay in range and a divide's operands
@@ -1143,12 +1144,12 @@ static int t_gf_interp(void) {
       for (int i = 0; i < GI_NG; i++) *(u32 *)g_gi_glob[i] = gi_rand() & 1 ? gi_r(0, 3) : gi_word();
       s32 top = (s32)gi_r(0, 4) - 1;
       GUMP_TOP = top;
-      for (int g = 0; g < 4; g++) { GUMP_STACK[g] = g_gi_gump[g]; *(void **)g_gi_gump[g] = g_gi_vt; I32(g_gi_gump[g], 0x40) = 0; I32(g_gi_gump[g], 0x48) = (s32)gi_r(1, 3); }
-      EVQ = g_gi_evq; ANIM = g_gi_anim; *(void **)g_gi_anim = g_gi_avt; POINTER = g_gi_ptr;
+      for (int g = 0; g < 4; g++) { GUMP_STACK[g] = g_gi_gump[g]; *(void *P32 *)g_gi_gump[g] = g_gi_vt; I32(g_gi_gump[g], 0x40) = 0; I32(g_gi_gump[g], 0x48) = (s32)gi_r(1, 3); }
+      EVQ = g_gi_evq; ANIM = g_gi_anim; *(void *P32 *)g_gi_anim = g_gi_avt; POINTER = g_gi_ptr;
       SHIP_COUNT = 3; ARMORY_COUNT = 4; LO_SHIP = (s32)gi_r(0, 3) - 1; LO_HP = (s32)gi_r(0, 7) - 1;
       GLOBAL(0x004a0fe4, s32) = (s32)gi_r(0, 4) - 1;
       for (int sh = 0; sh < 3; sh++) {
-        I32(g_gi_ship[sh], 0) = (s32)gi_r(0, 1); I32(g_gi_ship[sh], 4) = (s32)gi_r(1, 7); *(u8 **)(g_gi_ship[sh] + 8) = g_gi_hp[sh][1];
+        I32(g_gi_ship[sh], 0) = (s32)gi_r(0, 1); I32(g_gi_ship[sh], 4) = (s32)gi_r(1, 7); *(u8 *P32 *)(g_gi_ship[sh] + 8) = g_gi_hp[sh][1];
         for (int k = 0; k < 9; k++) I32(g_gi_hp[sh][k], 0x1c) = (s32)gi_r(0, 3);
       }
       for (int a = 0; a < 4; a++) I32(g_gi_arm[a], 4) = (s32)gi_r(0, 1);
@@ -1226,7 +1227,7 @@ static u32 g_gr_heap[0x80], g_gr_ndisp, g_gr_ngump, g_gr_nform;
 static const u32 g_gr_tags[] = {T_ROOM, T_INIT, T_EXIT, T_CODE, T_ACTV, T_GUMP, T_ID, T_LOOK, T_SCNE, T_STGE, 0x30303031, 0x30303030,
                                 0x39393939, 0x2fffffff, 0x3939393a, 0x12345678};
 static void gr_iff_init(u8 *f) {
-  *(u8 **)(f + 0x88) = gi_rand() & 7 ? g_gr_form[gi_r(0, 7)] : 0;
+  *(u8 *P32 *)(f + 0x88) = gi_rand() & 7 ? g_gr_form[gi_r(0, 7)] : 0;
   I32(f, 0x90) = (s32)gi_r(0, 14); I32(f, 0x94) = (s32)gi_r(0, 0x400); I32(f, 0x60) = I32(f, 0x94) + 8;
   I32(f, 0x64) = (s32)gi_r(0, 0x100); U8(f, 0x74) = (u8)gi_rand();
 }
@@ -1235,7 +1236,7 @@ static s32 gr_form(u32 ecx, const u32 *a) {
   g_gi_fold = g_gi_fold * 31 + a[0] + 3 * a[1];
   if (a[0] == T_GUMP && ++g_gr_nform > 5) return 0;
   s32 r = (gi_rand() & 7) != 0;
-  if (r) { u8 *f = g_gr_form[gi_r(0, 7)]; U32(f, 0xc) = gi_rand() & 1 ? a[0] : g_gr_tags[gi_r(0, 15)]; *(u8 **)(ecx + 0x88) = f; }
+  if (r) { u8 *f = g_gr_form[gi_r(0, 7)]; U32(f, 0xc) = gi_rand() & 1 ? a[0] : g_gr_tags[gi_r(0, 15)]; *(u8 *P32 *)(ecx + 0x88) = f; }
   return r;
 }
 static s32 gr_chunk(u32 ecx, const u32 *a) {
@@ -1311,7 +1312,7 @@ static u32 gr_state(void) {
   u32 h = gi_state();
   for (int i = 0; i < GR_NG; i++) h = h * 31 + *(u32 *)g_gr_glob[i];
   for (int g = 0; g < 4; g++) h = h * 31 + I32(g_gr_gump[g], 0x40) + 3 * I32(g_gr_gump[g], 0x44);
-  for (int k = 0; k < 2; k++) h = h * 31 + I32(g_gr_iff[k], 0x60) + 3 * (u32)*(u8 **)(g_gr_iff[k] + 0x88);
+  for (int k = 0; k < 2; k++) h = h * 31 + I32(g_gr_iff[k], 0x60) + 3 * (u32)*(u8 *P32 *)(g_gr_iff[k] + 0x88);
   h = h * 31 + I32(g_gi_ptr, 0x18) + 3 * I32(g_gi_ptr, 0x1c);
   for (int k = 0; k < 16; k++) h = h * 31 + g_gr_out[k];
   for (int k = 0; k < 0x60; k++) h = h * 31 + g_gr_heap[k];
@@ -1367,9 +1368,9 @@ static int t_gf_rooms(void) {
       GLOBAL(0x004ab868, s32) = (s32)gi_r(0, 1); GLOBAL(0x004ab920, s32) = (s32)gi_r(0, 1);
       GUMP_TOP = (s32)gi_r(0, 3);
       for (int g = 0; g < 4; g++) { GUMP_STACK[g] = g_gr_gump[g]; I32(g_gr_gump[g], 0x40) = 0; I32(g_gr_gump[g], 0x44) = gi_rand() & 1 ? -1 : (s32)gi_r(0, 99); }
-      EVQ = g_gi_evq; ANIM = g_gi_anim; *(void **)g_gi_anim = g_gi_avt; POINTER = g_gi_ptr;
+      EVQ = g_gi_evq; ANIM = g_gi_anim; *(void *P32 *)g_gi_anim = g_gi_avt; POINTER = g_gi_ptr;
       I32(g_gi_ptr, 0x18) = (s32)gi_r(0, 2) - 1; I32(g_gi_ptr, 0x1c) = (s32)gi_r(0, 2) - 1;
-      *(u8 **)SCENE = g_gr_scene; I32(g_gr_scene, 8) = (s32)gi_word();
+      *(u8 *P32 *)SCENE = g_gr_scene; I32(g_gr_scene, 8) = (s32)gi_word();
       for (int k = 0; k < 8; k++) U32(g_gr_form[k], 0xc) = g_gr_tags[gi_r(0, 15)];
       for (int k = 0; k < 2; k++) gr_iff_init(g_gr_iff[k]);
       for (int k = 0; k < 16; k++) g_gr_out[k] = 0;
@@ -1379,7 +1380,7 @@ static int t_gf_rooms(void) {
       g_gi_avt[0] = g_trace_thunks[ND - 1];
       void *fn = s ? port : (void *)x;
       u8 *iff = g_gr_iff[0];
-      if ((x == 0x436160 || x == 0x4361f0 || x == 0x436510) && !*(u8 **)(iff + 0x88)) *(u8 **)(iff + 0x88) = g_gr_form[0];   /* (no null check in these) */
+      if ((x == 0x436160 || x == 0x4361f0 || x == 0x436510) && !*(u8 *P32 *)(iff + 0x88)) *(u8 *P32 *)(iff + 0x88) = g_gr_form[0];   /* (no null check in these) */
       switch (x) {
         case 0x436160: ((void(__cdecl *)(u8 *, s32))fn)(iff, (s32)gi_r(0, 10010) - 5); break;
         case 0x4361f0: case 0x436220: case 0x436350: ((void(__cdecl *)(u8 *))fn)(iff); break;
@@ -1406,3 +1407,6 @@ static int t_gf_rooms(void) {
   return bad;
 }
 const Test gameflow_tests[] = {{"gameflow interpreter", t_gf_interp}, {"gameflow rooms", t_gf_rooms}, {0}};
+#else
+const Test gameflow_tests[] = {{0}};
+#endif

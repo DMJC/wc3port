@@ -11,7 +11,7 @@
 #define Heap_Used ORIG(0x00480d4a, s32(__cdecl *)(void))
 #define Heap_Free ORIG(0x00480d7e, s32(__cdecl *)(void))
 #define X_FrameStats ORIG(0x00420ae0, void(__cdecl *)(void))
-#define CLIP GLOBAL(0x0049f97c, u8 *)
+#define CLIP GLOBAL(0x0049f97c, u8 *P32)
 #define FONT GLOBAL(0x004a2714, u32)
 #define G(a) GLOBAL(a, s32)
 static void line(s32 x, s32 y, const char *s) { Font_DrawString(CLIP, x, y, FONT, s, 0x004aa1a8); }
@@ -22,13 +22,13 @@ void __cdecl Debug_DrawFrameStats(void) {
   if (!GLOBAL(0x004a271c, u8)) return;
   sprintf_(s, (const char *)0x004a297c, (G(0x004ab228) + 0x80) >> 8, G(0x004a26d8));
   line(0, 0xf, s);
-  u8 *r = GLOBAL(0x004a3a74, u8 *);
+  u8 *r = GLOBAL(0x004a3a74, u8 *P32);
   if (!r) return;
   sprintf_(s, (const char *)0x004a2968, *(s32 *)(r + 0xc));
   line(4, *(s32 *)(CLIP + 8) + 4, s);
-  sprintf_(s, (const char *)0x004a2954, *(s32 *)(GLOBAL(0x004a3a74, u8 *) + 4));
+  sprintf_(s, (const char *)0x004a2954, *(s32 *)(GLOBAL(0x004a3a74, u8 *P32) + 4));
   line(4, *(s32 *)(CLIP + 8) + 0x18, s);
-  sprintf_(s, (const char *)0x004a2940, *(s32 *)(GLOBAL(0x004a3a74, u8 *) + 8));
+  sprintf_(s, (const char *)0x004a2940, *(s32 *)(GLOBAL(0x004a3a74, u8 *P32) + 8));
   line(4, *(s32 *)(CLIP + 8) + 0x22, s);
 }
 
@@ -81,8 +81,8 @@ void __cdecl Debug_DrawOverlay(void) {
   if (!GLOBAL(0x004a2718, u8)) return;
   FONT = FontRef_Get((u8 *)0x004ab128);
   X_TimingStats();
-  u8 *t = GLOBAL(0x004a2708, u8 *);
-  if (t) ((void(__fastcall *)(u8 *))(*(void ***)t)[0x24 / 4])(t);
+  u8 *t = GLOBAL(0x004a2708, u8 *P32);
+  if (t) ((void(__fastcall *)(u8 *))(*(void *P32 *P32 *)t)[0x24 / 4])(t);
 }
 
 const Hook debugstats_hooks[] = {
@@ -91,6 +91,7 @@ const Hook debugstats_hooks[] = {
   {0x00420c30, (void *)Debug_DrawTimingStats, "Debug_DrawTimingStats"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: every global the overlays read randomised; sprintf and the
    font stubbed so each string's format and arguments are logged */
 static u32 g_ds_n;
@@ -132,15 +133,15 @@ static int t_debugstats(void) {
       for (int k = 0; k < NG; k++) if (k == 19) *(u16 *)gl[k] = (u16)gv[k]; else if (k == 18) *(u8 *)gl[k] = (u8)gv[k]; else *(u32 *)gl[k] = gv[k];
       *(u32 *)(g_ds_clip + 8) = cy;
       for (int k = 0; k < 3; k++) *(u32 *)(g_ds_rs + 4 + 4 * k) = rs[k];
-      GLOBAL(0x0049f97c, u8 *) = g_ds_clip;
-      GLOBAL(0x004a3a74, u8 *) = (flags & 1) ? g_ds_rs : 0;
-      GLOBAL(0x004a2708, u8 *) = (flags & 2) ? g_ds_ter : 0;
+      GLOBAL(0x0049f97c, u8 *P32) = g_ds_clip;
+      GLOBAL(0x004a3a74, u8 *P32) = (flags & 1) ? g_ds_rs : 0;
+      GLOBAL(0x004a2708, u8 *P32) = (flags & 2) ? g_ds_ter : 0;
       GLOBAL(0x004a271c, u8) = (u8)((flags & 4) ? 0 : flags >> 8);
       GLOBAL(0x004a2718, u8) = (u8)((flags & 8) ? 0 : flags >> 16);
       g_ds_n = seed & 0xff; g_ds_fold = 0;
       for (int k = 0; k < ND; k++) { wd[k] = defs[k]; if (wd[k].addr == x) wd[k].addr = 0; }
       trace_begin(wd, ND);
-      *(void **)g_ds_ter = g_ds_tvt; *(void **)(g_ds_tvt + 0x24) = g_trace_thunks[ND - 1];
+      *(void *P32 *)g_ds_ter = g_ds_tvt; *(void *P32 *)(g_ds_tvt + 0x24) = g_trace_thunks[ND - 1];
       ((void(__cdecl *)(void))(s ? hk->fn : (void *)x))();
       trace_end();
       h[s] = trace_hash();
@@ -156,3 +157,6 @@ static int t_debugstats(void) {
   return bad;
 }
 const Test debugstats_tests[] = {{"debug overlays", t_debugstats}, {0}};
+#else
+const Test debugstats_tests[] = {{0}};
+#endif

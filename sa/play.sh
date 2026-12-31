@@ -8,6 +8,8 @@
 # Options in the environment: WC3SA_FULLSCREEN=0 (start in a window),
 # WC3SA_SCALE (window scale, default 2), WC3SA_NOSOUND=1, WC3SA_NOJOY=1, WC3SA_KEEPFOCUS=1
 # (keeps playing when the window loses focus), SDL_AUDIODRIVER (pulseaudio,
-# pipewire, alsa). The log is run_sa/wc3sa.log.
+# pipewire, alsa), WC3SA_64=1 (the 64-bit build, build/sa64/wc3: sa/build64.sh).
+# The log is run_sa/wc3sa.log.
 cd "$(dirname "$0")/../run_sa" || exit 1
+[ "${WC3SA_64:-0}" != 0 ] && exec ../build/sa64/wc3 "$@"
 exec ../build/sa/wc3 "$@"

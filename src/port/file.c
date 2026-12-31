@@ -8,9 +8,9 @@
 #include "../crt.h"
 
 #define FILE_LOCK ((void *)0x004a9a80)     /* file/stream critical section */
-#define g_TreeFiles ((TreeFile **)0x004b2518)
+#define g_TreeFiles ((TreeFile *P32 *)0x004b2518)
 #define g_TreeFilesInit GLOBAL(0x004a7e70, u8)
-#define g_PakReadBuffer GLOBAL(0x004a7e68, u8 *)
+#define g_PakReadBuffer GLOBAL(0x004a7e68, u8 *P32)
 
 /* Originals still in use. File_ReportError is variadic; callers pass the
    file (its name is printed with %s). */
@@ -31,7 +31,7 @@
   if (out) *out = r;
   return 0;
 }
-/* 00485200 */ s32 __cdecl File_OpenWin32(const char *name, s32 mode, HANDLE *out, DWORD attrs) {
+/* 00485200 */ s32 __cdecl File_OpenWin32(const char *name, s32 mode, HANDLE P32 *out, DWORD attrs) {
   DWORD access, share, disp;
   if (mode == 0) { access = 0xc0000000; share = 0; disp = 2; }          /* create, read/write */
   else if (mode == 2) { access = 0x40000000; share = 0; disp = 3; }     /* write existing */
@@ -133,7 +133,7 @@ void __fastcall File_Close(FileBase *f) {
 void __thiscall File_Seek(FileBase *f, s32 pos) {
   if (!f->is_open) { File_ReportError(0x1210, f); return; }
   s32 os = f->base_offset + pos;
-  FileBase *r = f->root ? f->root : f;
+  FileBase *r = f->root ? (FileBase *)f->root : f;   /* (cast: see mem.c) */
   if (r->os_pos != os && File_SeekWin32(f->handle, os, 0, (DWORD *)&r->os_pos) != 0)
     File_ReportError(0x1201, f);
   f->pos = pos;
@@ -338,7 +338,7 @@ s32 __thiscall TreeFile_OpenChild(TreeFile *t, FileBase *f) {
 s32 __cdecl TreeFile_FindInAllTrees(FileBase *f) {
   s32 r = 0;
   if (!g_TreeFilesInit) return 0;
-  TreeFile **p = g_TreeFiles;
+  TreeFile *P32 *p = g_TreeFiles;
   do {
     TreeFile *t = *p;
     if (t && t->file.is_open && t->index) {
@@ -562,24 +562,25 @@ const Hook file_hooks[] = {
   {0}
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- differential tests: the same operations through the original code
    (object A) and the port (object B), comparing state after every step. */
 typedef struct {
-  s32(__thiscall *open)(FileBase *, const char *, s32, s32, DWORD);
-  void(__fastcall *close)(FileBase *);
-  u32(__thiscall *read)(FileBase *, void *, u32);
-  void(__thiscall *seek)(FileBase *, s32);
-  IffFile *(__fastcall *iff_ctor)(IffFile *);
-  void(__fastcall *hdr)(IffFile *);
-  void(__fastcall *rewind)(IffFile *);
-  void(__fastcall *enter)(IffFile *);
-  void(__fastcall *exitf)(IffFile *);
-  s32(__thiscall *find_form)(IffFile *, u32, s32);
-  s32(__thiscall *find_chunk)(IffFile *, u32, s32);
-  s32(__thiscall *tre_open)(TreeFile *, const char *);
-  u32(__thiscall *find_entry)(TreeFile *, const u8 *);
-  s32(__thiscall *open_child)(TreeFile *, FileBase *);
-  u32(__thiscall *hash)(TreeFile *, const u8 *);
+  s32(__thiscall *P32 open)(FileBase *, const char *, s32, s32, DWORD);
+  void(__fastcall *P32 close)(FileBase *);
+  u32(__thiscall *P32 read)(FileBase *, void *, u32);
+  void(__thiscall *P32 seek)(FileBase *, s32);
+  IffFile *(__fastcall *P32 iff_ctor)(IffFile *);
+  void(__fastcall *P32 hdr)(IffFile *);
+  void(__fastcall *P32 rewind)(IffFile *);
+  void(__fastcall *P32 enter)(IffFile *);
+  void(__fastcall *P32 exitf)(IffFile *);
+  s32(__thiscall *P32 find_form)(IffFile *, u32, s32);
+  s32(__thiscall *P32 find_chunk)(IffFile *, u32, s32);
+  s32(__thiscall *P32 tre_open)(TreeFile *, const char *);
+  u32(__thiscall *P32 find_entry)(TreeFile *, const u8 *);
+  s32(__thiscall *P32 open_child)(TreeFile *, FileBase *);
+  u32(__thiscall *P32 hash)(TreeFile *, const u8 *);
 } FileImpl;
 
 static const FileImpl IMPL_ORIG = {
@@ -614,7 +615,7 @@ static void cmp_iff(const IffFile *a, const IffFile *b, const char *ctx) {
 static void cmp_read(FileBase *a, FileBase *b, u32 n, const char *ctx) {
   static u8 ba[4096], bb[4096];
   if (n > sizeof ba) n = sizeof ba;
-  u32 ra = IMPL_ORIG.read(a, ba, n), rb = IMPL_PORT.read(b, bb, n);
+  u32 ra = NAT(IMPL_ORIG.read)(a, ba, n), rb = NAT(IMPL_PORT.read)(b, bb, n);
   chk(ra == rb, ctx, ra, rb);
   for (u32 k = 0; k < ra && k < rb; k++) if (ba[k] != bb[k]) { chk(0, ctx, ba[k], bb[k]); break; }
 }
@@ -622,34 +623,34 @@ static void cmp_read(FileBase *a, FileBase *b, u32 n, const char *ctx) {
 static int g_steps;
 /* Walk every chunk of the current form in both files. */
 static void iff_walk(IffFile *a, IffFile *b, int depth) {
-  IMPL_ORIG.rewind(a); IMPL_PORT.rewind(b); cmp_iff(a, b, "rewind");
+  NAT(IMPL_ORIG.rewind)(a); NAT(IMPL_PORT.rewind)(b); cmp_iff(a, b, "rewind");
   for (int guard = 0; guard < 4000; guard++) {
     g_steps++;
     s32 start = a->chunk_start;
     if (a->chunk_id == IFF_FORM && depth < 8) {
       u32 type = a->form_type;
-      IMPL_ORIG.enter(a); IMPL_PORT.enter(b); cmp_iff(a, b, "enter");
+      NAT(IMPL_ORIG.enter)(a); NAT(IMPL_PORT.enter)(b); cmp_iff(a, b, "enter");
       iff_walk(a, b, depth + 1);
-      IMPL_ORIG.exitf(a); IMPL_PORT.exitf(b); cmp_iff(a, b, "exit");
-      s32 fa = IMPL_ORIG.find_form(a, type, 0), fb = IMPL_PORT.find_form(b, type, 0);
+      NAT(IMPL_ORIG.exitf)(a); NAT(IMPL_PORT.exitf)(b); cmp_iff(a, b, "exit");
+      s32 fa = NAT(IMPL_ORIG.find_form)(a, type, 0), fb = NAT(IMPL_PORT.find_form)(b, type, 0);
       chk(fa == fb, "find_form", fa, fb); cmp_iff(a, b, "find_form");
-      if (fa) { IMPL_ORIG.exitf(a); IMPL_PORT.exitf(b); }
+      if (fa) { NAT(IMPL_ORIG.exitf)(a); NAT(IMPL_PORT.exitf)(b); }
     } else if (a->chunk_id != IFF_FORM) {
       u32 id = a->chunk_id;
       cmp_read(&a->file, &b->file, a->chunk_len, "chunk data");
-      s32 fa = IMPL_ORIG.find_chunk(a, id, 0), fb = IMPL_PORT.find_chunk(b, id, 0);
+      s32 fa = NAT(IMPL_ORIG.find_chunk)(a, id, 0), fb = NAT(IMPL_PORT.find_chunk)(b, id, 0);
       chk(fa == fb, "find_chunk", fa, fb); cmp_iff(a, b, "find_chunk");
-      fa = IMPL_ORIG.find_chunk(a, id, 1); fb = IMPL_PORT.find_chunk(b, id, 1);
+      fa = NAT(IMPL_ORIG.find_chunk)(a, id, 1); fb = NAT(IMPL_PORT.find_chunk)(b, id, 1);
       chk(fa == fb, "find_chunk next", fa, fb); cmp_iff(a, b, "find_chunk next");
     }
     /* back to the chunk just walked, then on to the next one */
     a->file.pos = b->file.pos = start;
-    IMPL_ORIG.hdr(a); IMPL_PORT.hdr(b); cmp_iff(a, b, "reread header");
+    NAT(IMPL_ORIG.hdr)(a); NAT(IMPL_PORT.hdr)(b); cmp_iff(a, b, "reread header");
     s32 end = a->form_stack ? a->form_stack->end : a->file.size;
     s32 next = ((a->chunk_len + 1u) & ~1u) + a->chunk_start + 8;
     if (next >= end) break;
     a->file.pos = b->file.pos = next;
-    IMPL_ORIG.hdr(a); IMPL_PORT.hdr(b); cmp_iff(a, b, "next header");
+    NAT(IMPL_ORIG.hdr)(a); NAT(IMPL_PORT.hdr)(b); cmp_iff(a, b, "next header");
   }
 }
 
@@ -658,18 +659,18 @@ static int t_iff(void) {
   g_bad = 0; g_steps = 0;
   static const char *files[] = {"GLOBALS.IFF", "MUSICTYP.IFF", 0};
   for (int k = 0; files[k]; k++) {
-    IMPL_ORIG.iff_ctor(&iffA); IMPL_PORT.iff_ctor(&iffB);
+    NAT(IMPL_ORIG.iff_ctor)(&iffA); NAT(IMPL_PORT.iff_ctor)(&iffB);
     cmp_iff(&iffA, &iffB, "ctor");
-    s32 oa = IMPL_ORIG.open(&iffA.file, files[k], 1, 1, 0), ob = IMPL_PORT.open(&iffB.file, files[k], 1, 1, 0);
+    s32 oa = NAT(IMPL_ORIG.open)(&iffA.file, files[k], 1, 1, 0), ob = NAT(IMPL_PORT.open)(&iffB.file, files[k], 1, 1, 0);
     chk(oa == ob, "open", oa, ob);
     if (oa == 1 && ob == 1) {
       cmp_file(&iffA.file, &iffB.file, "open");
       iff_walk(&iffA, &iffB, 0);
-      IMPL_ORIG.seek(&iffA.file, 3); IMPL_PORT.seek(&iffB.file, 3); cmp_read(&iffA.file, &iffB.file, 4000, "seek+read");
+      NAT(IMPL_ORIG.seek)(&iffA.file, 3); NAT(IMPL_PORT.seek)(&iffB.file, 3); cmp_read(&iffA.file, &iffB.file, 4000, "seek+read");
     }
-    IMPL_ORIG.close(&iffA.file); IMPL_PORT.close(&iffB.file);
-    while (iffA.form_stack) IMPL_ORIG.exitf(&iffA);
-    while (iffB.form_stack) IMPL_PORT.exitf(&iffB);
+    NAT(IMPL_ORIG.close)(&iffA.file); NAT(IMPL_PORT.close)(&iffB.file);
+    while (iffA.form_stack) NAT(IMPL_ORIG.exitf)(&iffA);
+    while (iffB.form_stack) NAT(IMPL_PORT.exitf)(&iffB);
   }
   log_fmt("  iff: %d chunk steps\n", g_steps);
   return g_bad;
@@ -683,7 +684,7 @@ static int t_hash(void) {
       int n = 1 + rng_next() % 30;
       for (int k = 0; k < n; k++) name[k] = 32 + rng_next() % 95;
       name[n] = 0;
-      bad += IMPL_ORIG.hash(&t, name) != TreeFile_NameHash(&t, name);
+      bad += NAT(IMPL_ORIG.hash)(&t, name) != TreeFile_NameHash(&t, name);
     }
   }
   return bad;
@@ -719,7 +720,7 @@ static void unregister_tree(TreeFile *t) {
 static int t_tree_one(const char *arc) {
   g_bad = 0;
   TreeFile_ctor_orig(&treA); TreeFile_ctor_orig(&treB);
-  s32 oa = IMPL_ORIG.tre_open(&treA, arc), ob = IMPL_PORT.tre_open(&treB, arc);
+  s32 oa = NAT(IMPL_ORIG.tre_open)(&treA, arc), ob = NAT(IMPL_PORT.tre_open)(&treB, arc);
   chk(oa == ob, "tre_open", oa, ob);
   int names = 0, opened = 0, packed = 0;
   if (oa == 1 && ob == 1) {
@@ -731,7 +732,7 @@ static int t_tree_one(const char *arc) {
     char *nm = g_names;
     for (u32 k = 0; k < g_names_len; k += str_len(g_names + k) + 1) {
       nm = g_names + k;
-      u32 ea = IMPL_ORIG.find_entry(&treA, (u8 *)nm), eb = IMPL_PORT.find_entry(&treB, (u8 *)nm);
+      u32 ea = NAT(IMPL_ORIG.find_entry)(&treA, (u8 *)nm), eb = NAT(IMPL_PORT.find_entry)(&treB, (u8 *)nm);
       chk(ea == eb, nm, ea, eb);
       if (!ea) continue;
       names++;
@@ -743,20 +744,20 @@ static int t_tree_one(const char *arc) {
       memA.cleanup.next = memB.cleanup.next = 0; memA.cleanup.callback = memB.cleanup.callback = 0;
       memA.is_open = memB.is_open = 0; memA.flags = memB.flags = 0; memA.mode = memB.mode = 1;
       memA.root = memB.root = 0; memA.base_offset = memB.base_offset = 0;
-      s32 ca = IMPL_ORIG.open_child(&treA, &memA), cb = IMPL_PORT.open_child(&treB, &memB);
+      s32 ca = NAT(IMPL_ORIG.open_child)(&treA, &memA), cb = NAT(IMPL_PORT.open_child)(&treB, &memB);
       chk(ca == cb, "open_child", ca, cb);
       if (ca == 1 && cb == 1) {
         opened++;
         cmp_file(&memA, &memB, nm);
         cmp_read(&memA, &memB, 3000, nm);
-        IMPL_ORIG.seek(&memA, memA.size / 2); IMPL_PORT.seek(&memB, memB.size / 2);
+        NAT(IMPL_ORIG.seek)(&memA, memA.size / 2); NAT(IMPL_PORT.seek)(&memB, memB.size / 2);
         cmp_read(&memA, &memB, 500, nm);
-        IMPL_ORIG.close(&memA); IMPL_PORT.close(&memB);
+        NAT(IMPL_ORIG.close)(&memA); NAT(IMPL_PORT.close)(&memB);
       }
     }
   }
   log_fmt("  %s: %d known names found (%d packed), %d stored members opened\n", arc, names, packed, opened);
-  IMPL_ORIG.close(&treA.file); IMPL_ORIG.close(&treB.file);
+  NAT(IMPL_ORIG.close)(&treA.file); NAT(IMPL_ORIG.close)(&treB.file);
   unregister_tree(&treA); unregister_tree(&treB);
   return g_bad;
 }
@@ -767,3 +768,6 @@ static int t_tree(void) {
 }
 
 const Test file_tests[] = {{"TreeFile_NameHash", t_hash}, {"IffFile walk", t_iff}, {"TreeFile members", t_tree}, {0}};
+#else
+const Test file_tests[] = {{0}};
+#endif

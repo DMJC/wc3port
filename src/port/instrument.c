@@ -23,8 +23,8 @@
 #define I16(p, o) (*(s16 *)((u8 *)(p) + (o)))
 #define U16(p, o) (*(u16 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(o, off, T) ((T)((*(void ***)(o))[(off) / 4]))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(o, off, T) ((T)((*(void *P32 *P32 *)(o))[(off) / 4]))
 #define TAG(a, b, c, d) ((u32)(a) | (u32)(b) << 8 | (u32)(c) << 16 | (u32)(d) << 24)
 
 #define FatalErrorF ORIG(0x004702b0, void(__cdecl *)(const char *, ...))
@@ -58,7 +58,7 @@
 #define Mouse_ReadState ORIG(0x004833f0, u8 *(__cdecl *)(void))
 #define Mouse_SetPosImpl ORIG(0x00483350, void(__cdecl *)(s32, s32))
 #define ObjectList_RemoveAndDelete ORIG(0x00486970, u8(__thiscall *)(u8 *, u8 *))
-#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 **))
+#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 *P32 *))
 #define View_SetupFromCamera ORIG(0x00486e80, void(__thiscall *)(u8 *, u8 *))
 #define Palette_FadeToColour ORIG(0x004891a0, void(__thiscall *)(u8 *, s32 *, s32, s32, s32))
 #define Palette_FadeToBase ORIG(0x00489320, void(__thiscall *)(u8 *, s32 *))
@@ -66,12 +66,12 @@
 #define Movie_Open ORIG(0x0041c090, void(__thiscall *)(u8 *, const char *, u8 *))
 #define Movie_DecodeNextFrame ORIG(0x0041c1f0, s32(__thiscall *)(u8 *, u8 *))
 
-#define g_Screen GLOBAL(0x0049f97c, u8 *)
-#define g_ScreenClip GLOBAL(0x0049f980, u8 *)
-#define g_CockpitShapes GLOBAL(0x004a2208, u8 **)
-#define g_CockpitDeath GLOBAL(0x004a220c, const char *)
+#define g_Screen GLOBAL(0x0049f97c, u8 *P32)
+#define g_ScreenClip GLOBAL(0x0049f980, u8 *P32)
+#define g_CockpitShapes GLOBAL(0x004a2208, u8 *P32 *P32)
+#define g_CockpitDeath GLOBAL(0x004a220c, const char *P32)
 #define g_DethFrame GLOBAL(0x004a2af8, u32)
-#define g_TgtImgTarget GLOBAL(0x004a2afc, u8 *)
+#define g_TgtImgTarget GLOBAL(0x004a2afc, u8 *P32)
 #define g_TgtImgFrame GLOBAL(0x004a2b00, s32)
 #define g_DethShotFrame GLOBAL(0x004a2b04, u32)
 #define g_GaugeMax ((s32 *)0x004a2b08)            /* 4 shields then 4 armour */
@@ -81,12 +81,12 @@
 #define g_ShowSpecial GLOBAL(0x004a2d90, u8)
 #define g_MouseCursor GLOBAL(0x004a2dec, u8)
 #define g_NoInstruments GLOBAL(0x004a2df4, u8)
-#define g_Terrain GLOBAL(0x004a2708, u8 *)
-#define g_CommVideoOn GLOBAL(0x004a3358, u8 *)
-#define g_MusicStream GLOBAL(0x004a3a74, u8 *)
+#define g_Terrain GLOBAL(0x004a2708, u8 *P32)
+#define g_CommVideoOn GLOBAL(0x004a3358, u8 *P32)
+#define g_MusicStream GLOBAL(0x004a3a74, u8 *P32)
 #define g_SoundVolume GLOBAL(0x004a3a84, s32)
 #define g_MusicOn GLOBAL(0x004a3a94, u8)
-#define g_Mission GLOBAL(0x004a41ac, u8 *)
+#define g_Mission GLOBAL(0x004a41ac, u8 *P32)
 #define g_Autopilot GLOBAL(0x004a41d0, u8)
 #define g_Sound ((u8 *)0x004a9580)
 #define g_MouseState ((u8 *)0x004a9b90)
@@ -95,13 +95,13 @@
 #define g_VduCamera ((u8 *)0x004aab18)
 #define g_VduCamPos ((s32 *)0x004aab30)
 #define g_VduCamMat ((u8 *)0x004aab3c)
-#define g_VduCamBuf GLOBAL(0x004aabd4, u8 *)
+#define g_VduCamBuf GLOBAL(0x004aabd4, u8 *P32)
 #define g_VduCamW GLOBAL(0x004aabd8, s32)
 #define g_VduCamH GLOBAL(0x004aabdc, s32)
 #define g_FrameTime GLOBAL(0x004ab280, s32)
 #define g_TgtImgTimer GLOBAL(0x004ab288, s32)
 #define g_CommTimer GLOBAL(0x004ab28c, s32)
-#define g_DeathShape GLOBAL(0x004ab290, u8 *)
+#define g_DeathShape GLOBAL(0x004ab290, u8 *P32)
 #define g_TgtShields ((u8 *)0x004ab298)
 #define g_DethTimer GLOBAL(0x004ab2c4, s32)
 #define g_CommEnd GLOBAL(0x004ab2c8, u32)
@@ -109,7 +109,7 @@
 #define g_LensReady GLOBAL(0x004ab2f5, u8)
 #define g_DeathFrame GLOBAL(0x004ab2f8, u32)
 #define g_CommSurf ((u8 *)0x004ab300)
-#define g_CommBuf GLOBAL(0x004ab318, u8 *)
+#define g_CommBuf GLOBAL(0x004ab318, u8 *P32)
 #define g_CommOpen GLOBAL(0x004ab32c, u8)
 #define g_LastPos ((s32 *)0x004ab330)
 #define g_CommStart GLOBAL(0x004ab338, s32)
@@ -120,12 +120,12 @@
 #define g_CommFrame GLOBAL(0x004ab354, u32)
 #define g_WarnSounded GLOBAL(0x004ab358, u8)
 #define g_DeathMem GLOBAL(0x004ab3b4, s32)
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
 #define g_VduPage GLOBAL(0x004b15bc, u8)
 #define g_MissileMode GLOBAL(0x004b16f4, s32)
 #define g_DamagePage GLOBAL(0x004b1718, s32)
 #define g_MissileSel GLOBAL(0x004b1758, s32)
-#define g_Camera GLOBAL(0x004b1844, u8 *)
+#define g_Camera GLOBAL(0x004b1844, u8 *P32)
 #define g_Objects ((u8 *)0x004b2540)
 #define g_View ((u8 *)0x004b3548)
 #define g_Palette ((u8 *)0x004b3648)
@@ -228,8 +228,8 @@ void __thiscall TargetShields_Draw(u8 *s, u8 *in, s32 *sh) {
 static void Instrument_DrawCamera(u8 *in, u8 *c) {
   U8(PTR(c, 0x50), 0xe9) = 1;
   s32 w = g_VduCamW, h = g_VduCamH;
-  struct { u8 *buf; s32 r, b, x, y; } sb = {g_VduCamBuf, w - 1, h - 1, 0, 0};
-  struct { void *s; s32 x, y, r, b; } sv = {&sb, 0, 0, w - 1, h - 1};
+  struct { u8 *P32 buf; s32 r, b, x, y; } sb = {g_VduCamBuf, w - 1, h - 1, 0, 0};
+  struct { void *P32 s; s32 x, y, r, b; } sv = {&sb, 0, 0, w - 1, h - 1};
   u8 *scr = g_Screen, *clip = g_ScreenClip;
   g_Screen = (u8 *)&sv;
   g_ScreenClip = (u8 *)&sb;
@@ -313,7 +313,7 @@ static s32 Instrument_LoadDeath(u8 *in) {
   if (!Iff_FindForm(f, TAG('D', 'E', 'T', 'H'), 0)) FatalErrorF((const char *)0x004a2b30);
   Iff_FindChunk(f, g_Ejecting ? TAG('E', 'J', 'C', 'T') : TAG('D', 'E', 'T', 'H'), 0);
   s32 len = I32(f, 0x90);
-  u8 *it = 0;
+  u8 *P32 it = 0;
   while (Mem_LargestFreeBlock() < len) {
     if (it && PTR(it, 0x10)) it = PTR(it, 0x10);
     else if (!ObjectList_Next(g_Objects, &it)) break;
@@ -681,7 +681,7 @@ void __fastcall CommVideo_Draw(u8 *in) {
     Path_Build(path, g_PathMovies, (const char *)rq + 0x1c, g_Ext);
     Movie_Open(g_CommMovie, path, 0);
     if (port_movie_hook) port_movie_hook(COMM_OPEN, rq, 0, 0, 0, 0);
-    if (I32(GLOBAL(0x004ab344, u8 *), 0x64) > 0x249f0) {
+    if (I32(GLOBAL(0x004ab344, u8 *P32), 0x64) > 0x249f0) {
       g_CommMuted = 1;
       if (g_MusicStream) I32(g_MusicStream, 0xc) = -1;
       u8 m = g_MusicOn;
@@ -742,6 +742,7 @@ const Hook instrument_hooks[] = {
   {0, 0, 0}
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: a fake instrument on a fake cockpit (ship, weapons, shields,
    damage, input, a target), fake shapes, an IFF stream, the comm movie,
    the VDU camera and an object list. */
@@ -789,7 +790,7 @@ static s32 in_yaw(u32 ecx, const u32 *a) { in_fold(*(u32 *)a[0]); return 0; }
 static s32 in_mouse(u32 ecx, const u32 *a) { return (s32)g_in_mouse; }
 static s32 in_next(u32 ecx, const u32 *a) {
   if (g_in_nx++ >= 4 || !ins(970 + g_in_nx, 0, 4)) return 0;
-  *(u8 **)a[0] = g_in_pool[ins(980 + g_in_nx, 0, 5)];
+  *(u8 *P32 *)a[0] = g_in_pool[ins(980 + g_in_nx, 0, 5)];
   return 1;
 }
 static s32 in_ovt(u32 ecx, const u32 *a) { return ins(990 + (ecx & 0xff), 0, 2); }
@@ -927,3 +928,6 @@ static int t_instrument(void) {
   return bad;
 }
 const Test instrument_tests[] = {{"instruments", t_instrument}, {0}};
+#else
+const Test instrument_tests[] = {{0}};
+#endif

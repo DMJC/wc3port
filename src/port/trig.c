@@ -162,6 +162,7 @@ const Hook trig_hooks[] = {
   {0x0046dfa0, (void *)Vec2_Normalize, "Vec2_Normalize"}, {0x0046dff0, (void *)Matrix34_SetIdentity, "Matrix34_SetIdentity"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- tests */
 /* calls fn(a, b) (cdecl) keeping ebx, for the original TanLookup */
 s32 __cdecl ebx_safe(u32 fn, u32 a, u32 b);
@@ -243,3 +244,6 @@ static int t_vec2(void) {
   return bad;
 }
 const Test trig_tests[] = {{"trig lookups", t_lookup}, {"trig angles", t_angle}, {"vec2 helpers", t_vec2}, {0}};
+#else
+const Test trig_tests[] = {{0}};
+#endif

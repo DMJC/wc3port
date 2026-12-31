@@ -23,8 +23,8 @@
 #define U32(p, o) (*(u32 *)((u8 *)(p) + (o)))
 #define U16(p, o) (*(u16 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(o, off, T) ((T)((*(void ***)(o))[(off) / 4]))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(o, off, T) ((T)((*(void *P32 *P32 *)(o))[(off) / 4]))
 
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
@@ -74,9 +74,9 @@
 #define CameraManager_Find ORIG(0x0048cc10, u8 *(__thiscall *)(u8 *, const char *))
 #define CameraManager_Switch ORIG(0x0048cdb0, void(__thiscall *)(u8 *, u8 *))
 
-#define g_Mission GLOBAL(0x004a41ac, u8 *)
+#define g_Mission GLOBAL(0x004a41ac, u8 *P32)
 #define g_FrameTicks GLOBAL(0x004ab280, s32)
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
 #define g_ErrBuf ((char *)0x004aa2a8)
 #define g_ObjectList ((u8 *)0x004b2540)
 #define g_CameraManager ((u8 *)0x004b1830)
@@ -680,19 +680,19 @@ void __thiscall AreaList_Load(u8 *l, u8 *f) {
     else if (k == 'C') { u8 *b = op_new(0x39); if (b) a = CylinderArea_ctor(b, f); }
     else if (k == 'S') { u8 *b = op_new(0x35); if (b) a = SphereArea_ctor(b, f); }
     else err((const char *)0x004a4470);
-    if (a) { ((u8 **)PTR(l, 4))[I32(l, 0)] = a; I32(l, 0)++; }
+    if (a) { ((u8 *P32 *)PTR(l, 4))[I32(l, 0)] = a; I32(l, 0)++; }
     else err((const char *)0x004a445c);
   }
 }
 
 void __fastcall AreaList_Free(u8 *l) {
   if (!I32(l, 0)) return;
-  for (s32 i = 0; I32(l, 0) > i; i++) { op_delete(((u8 **)PTR(l, 4))[i]); ((u8 **)PTR(l, 4))[i] = 0; }
+  for (s32 i = 0; I32(l, 0) > i; i++) { op_delete(((u8 *P32 *)PTR(l, 4))[i]); ((u8 *P32 *)PTR(l, 4))[i] = 0; }
   op_delete(PTR(l, 4));
   I32(l, 0) = 0; I32(l, 4) = 0;
 }
 
-u8 *__thiscall AreaList_Get(u8 *l, u32 k) { return U32(l, 0) > k ? ((u8 **)PTR(l, 4))[k] : 0; }
+u8 *__thiscall AreaList_Get(u8 *l, u32 k) { return U32(l, 0) > k ? ((u8 *P32 *)PTR(l, 4))[k] : 0; }
 
 /* 0044f770 .. 0044f910: +0 count, +4 the spots */
 void __fastcall SpotList_Init(u8 *l) { I32(l, 4) = 0; I32(l, 0) = 0; }
@@ -922,6 +922,7 @@ const Hook mparts_hooks[] = {
   {0x0044fe20, (void *)Mission_CreateObject, "Mission_CreateObject"}, {0x0044fee0, (void *)Mission_SwitchCamera, "Mission_SwitchCamera"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: a mission in an arena (parts, objects, areas, spots, scenes,
    casts), every callee outside this file a stub that folds its arguments;
    the IFF reads advance the file position so the loaders end */
@@ -1064,7 +1065,7 @@ static int t_mparts(void) {
     for (int k = 0; k < 8; k++) { u8 *c = NB(MP_CAST) + 13 * k; c[mpr(0, 9)] = 0; if (!mpr(0, 3)) for (int j = 0; j < 6; j++) c[j] = "Player"[j]; }
     for (int k = 0; k < 4; k++) {
       u8 *a = NB(MP_AREA) + 0x48 * k;
-      PTR(a, 0) = (u8 *)g_mp_avt; ((u8 **)NB(MP_AREAP))[k] = a;
+      PTR(a, 0) = (u8 *)g_mp_avt; ((u8 *P32 *)NB(MP_AREAP))[k] = a;
       for (int j = 0; j < 6; j++) I32(a, 0x24 + 4 * j) = mpr(0, 3) ? mpr(-0x1000, 0x1000) : (s32)rng_next();
       for (int j = 0; j < 5; j++) I32(a, 0x31 + 4 * j) = mpr(0, 0x40);
       u8 *s = NB(MP_SPOT) + 16 * k;
@@ -1206,3 +1207,6 @@ static int t_mparts(void) {
   return bad;
 }
 const Test mparts_tests[] = {{"mission parts", t_mparts}, {0}};
+#else
+const Test mparts_tests[] = {{0}};
+#endif

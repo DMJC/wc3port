@@ -9,26 +9,26 @@
 #include "trace.h"
 
 #define B(a) GLOBAL(a, u8)
-#define HEAD GLOBAL(0x004a7930, u8 *)
-#define BASE GLOBAL(0x004a7934, u8 *)
-#define TOP GLOBAL(0x004a7938, u8 *)
+#define HEAD GLOBAL(0x004a7930, u8 *P32)
+#define BASE GLOBAL(0x004a7934, u8 *P32)
+#define TOP GLOBAL(0x004a7938, u8 *P32)
 #define BAD GLOBAL(0x004a793c, u32)   /* the bad frees and failed checks (the check counts in its low byte) */
 #define HEAP_SIZE GLOBAL(0x0049f6d8, u32)
 #define REPORT B(0x0049f6e0)
 typedef s32(__cdecl *ReportFn)(const char *, ...);
-#define g_FatalErrorHook GLOBAL(0x004a09d4, ReportFn)
+#define g_FatalErrorHook NAT(GLOBAL(0x004a09d4, ReportFn P32))
 typedef void *(__stdcall *VirtualAlloc_t)(void *, u32, u32, u32);
 typedef s32(__stdcall *MessageBoxA_t)(void *, const char *, const char *, u32);
-#define VirtualAlloc GLOBAL(0x004b5344, VirtualAlloc_t)
-#define MessageBoxA GLOBAL(0x004b549c, MessageBoxA_t)
+#define VirtualAlloc NAT(GLOBAL(0x004b5344, VirtualAlloc_t P32))
+#define MessageBoxA NAT(GLOBAL(0x004b549c, MessageBoxA_t P32))
 #define crt_exit ORIG(0x00490ef0, u32(__cdecl *)(s32))
 #define crt_printf ORIG(0x00491000, s32(__cdecl *)(const char *, ...))
 #define crt_sprintf ORIG(0x00490820, s32(__cdecl *)(char *, const char *, ...))
 
 #define SZ(b) (*(u32 *)(b))
-#define PHYS(b) (*(u8 **)((u8 *)(b) + 4))
-#define RPREV(b) (*(u8 **)((u8 *)(b) + 8))
-#define RNEXT(b) (*(u8 **)((u8 *)(b) + 0xc))
+#define PHYS(b) (*(u8 *P32 *)((u8 *)(b) + 4))
+#define RPREV(b) (*(u8 *P32 *)((u8 *)(b) + 8))
+#define RNEXT(b) (*(u8 *P32 *)((u8 *)(b) + 0xc))
 
 #define MSG_FAILED ((const char *)0x004a7940)   /* malloc() failed. Requested: %d, Available: %d */
 #define MSG_ZERO ((const char *)0x004a7971)
@@ -48,9 +48,13 @@ __attribute__((used)) s32 __cdecl mem_report(const char *msg, u32 edx, u32 ecx) 
   if (!f) return 0;
   return f(msg, edx, ecx);
 }
+#if defined(__x86_64__)   /* (register-argument entries for the original's callers: none in the standalone build) */
+s32 __cdecl Mem_CallErrorHandler(const char *msg) { __builtin_trap(); }
+#else
 __attribute__((naked)) s32 __cdecl Mem_CallErrorHandler(const char *msg) {
   __asm__ volatile("pushl %ecx\n\tpushl %edx\n\tpushl 12(%esp)\n\tcall " SYM(mem_report) "\n\taddl $12, %esp\n\tret");
 }
+#endif
 /* a free block out of the ring */
 static void ring_unlink(u8 *b) {
   if (RNEXT(b) == b) { HEAD = 0; return; }
@@ -98,9 +102,13 @@ __attribute__((used)) void __cdecl ring_reposition(u8 *b) {
   RPREV(b) = p; RNEXT(b) = n; RNEXT(p) = b; RPREV(n) = b;
   if (s < SZ(h)) HEAD = b;
 }
+#if defined(__x86_64__)
+void Mem_RingReposition(void) { __builtin_trap(); }
+#else
 __attribute__((naked)) void Mem_RingReposition(void) {
   __asm__ volatile("pushl %ebx\n\tcall " SYM(ring_reposition) "\n\taddl $4, %esp\n\tret");
 }
+#endif
 /* 0048096a: the heap's one block (a message and exit when there is no
    memory: the address goes on from what exit returns) */
 s32 __cdecl Mem_InitHeap(void) {
@@ -165,7 +173,7 @@ void *__cdecl Mem_AllocThunk(u32 n) { return Mem_Alloc(n); }
    at it); a free block after it joins it */
 s32 __cdecl Mem_ValidateFree(u8 *b) {
   u32 s = SZ(b);
-  if (!(s & 1) || *(u8 **)(b + s + 3) != b) goto bad;
+  if (!(s & 1) || *(u8 *P32 *)(b + s + 3) != b) goto bad;
   u8 *p = PHYS(b);
   if (p && (u8 *)(((u32)p + SZ(p)) & ~1u) != b) goto bad;
   s &= ~1u;
@@ -247,7 +255,7 @@ void __cdecl Mem_HeapCheck(u32 print, u32 free_only, const char *name) {
     u8 *p = PHYS(b);
     if (p && (u8 *)((SZ(p) & ~1u) + (u32)p) != b) goto fail;
     u32 s = SZ(b), sz = s & ~1u;
-    if (*(u8 **)(b + sz + 4) != b) goto fail;
+    if (*(u8 *P32 *)(b + sz + 4) != b) goto fail;
     if (!(s & 1) && !(RNEXT(RPREV(b)) == b && RPREV(RNEXT(b)) == b)) goto fail;
     if ((u8)print && (!(s & 1) || !(u8)free_only))
       crt_printf((const char *)0x004a7aa8, (const char *)(s & 1 ? 0x004a7ad4 : 0x004a7acc), b, sz);
@@ -280,6 +288,7 @@ const Hook heap_hooks[] = {
   {0x00480e20, (void *)Mem_HeapCheck, "Mem_HeapCheck"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: each function on a private heap (the heap's globals pointed
    at it), the original and the port run from the same saved state */
 enum { HP_GUARD = 0x100, HP_ARENA = 0x3400, HP_LIVE = 96 };
@@ -541,3 +550,6 @@ static int t_heap(void) {
   return bad;
 }
 const Test heap_tests[] = {{"heap allocator", t_heap}, {0}};
+#else
+const Test heap_tests[] = {{0}};
+#endif

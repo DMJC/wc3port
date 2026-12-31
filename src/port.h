@@ -6,6 +6,51 @@
 typedef unsigned char u8; typedef signed char s8; typedef unsigned short u16; typedef short s16;
 typedef unsigned int u32; typedef int s32; typedef long long s64; typedef unsigned long long u64;
 
+/* P32 marks a pointer stored in the game's memory: 4 bytes, as in the
+   exe. The 64-bit standalone build keeps everything the game can point to
+   below 4 GB and stores such pointers 32 bits wide (clang's __ptr32);
+   in the 32-bit builds P32 is nothing. */
+#if defined(__x86_64__)
+#define P32 __ptr32 __uptr
+#else
+#define P32
+#endif
+
+/* NAT(f): a function pointer read from the game's memory (P32), made a
+   native one to be called (clang cannot call a __ptr32 function pointer). */
+#if defined(__x86_64__)
+#define NAT(f) ((__typeof_unqual__(*(f)) *)(f))
+#else
+#define NAT(f) (f)
+#endif
+
+/* VTBL32(name, n) = {f, ...}: a table of function addresses the game's
+   code reads in 4-byte slots (a vtable the port builds). The 64-bit build
+   fills a u32 table from a native one at start-up (a static initialiser
+   cannot hold an address in 32 bits). VTBL32_EXTERN declares one. */
+#if defined(__x86_64__)
+#define VTBL32(name, n) \
+  u32 name[n]; \
+  static const void *const name##_fns[n]; \
+  __attribute__((constructor)) static void name##_init(void) { for (int i_ = 0; i_ < (n); i_++) name[i_] = (u32)(unsigned long)name##_fns[i_]; } \
+  static const void *const name##_fns[n]
+#define VTBL32_EXTERN(name, n) extern u32 name[n]
+#else
+#define VTBL32(name, n) const void *const name[n]
+#define VTBL32_EXTERN(name, n) extern const void *const name[n]
+#endif
+
+/* THIS_(decl): a first parameter only the 64-bit build has: the `this` a
+   thiscall caller passes (in ecx on 32-bit, where a stdcall callee never
+   sees it; first in line on 64-bit). THISARG_(v) passes one in a direct call. */
+#if defined(__x86_64__)
+#define THIS_(decl) decl,
+#define THISARG_(v) v,
+#else
+#define THIS_(decl)
+#define THISARG_(v)
+#endif
+
 /* Pointer to an original function / global at a fixed exe address. */
 #define ORIG(addr, type) ((type)(addr))
 #define GLOBAL(addr, type) (*(type *)(addr))

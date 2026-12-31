@@ -24,8 +24,8 @@
 #define I16(p, o) (*(s16 *)((u8 *)(p) + (o)))
 #define U16(p, o) (*(u16 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(p) (*(void ***)(p))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(p) (*(void *P32 *P32 *)(p))
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
 #define crt_strncpy ORIG(0x00490b20, char *(__cdecl *)(char *, const char *, u32))
@@ -102,7 +102,7 @@ u8 *__thiscall TypeRegistry_Spawn(u8 *r, const char *name, u32 owned) {
   char key[12];
   name8(key, name);
   Name8_Normalize(key);
-  void **vt = VT(r);
+  void *P32 *vt = VT(r);
   u8 *t = ((u8 *(__thiscall *)(u8 *, const char *))vt[4])(r, key);
   if (!t && !(t = ((u8 *(__thiscall *)(u8 *, const char *, u32))vt[5])(r, key, owned))) return 0;
   u8 *o = ((u8 *(__fastcall *)(u8 *))VT(t)[1])(t);
@@ -595,6 +595,7 @@ const Hook typereg_hooks[] = {
   {0},
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-tests */
 static s32 fr(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
 #define TN 8
@@ -650,13 +651,13 @@ static void t_build(TSide *s) {
   PTR(s->reg, 4) = 0; PTR(s->reg, 8) = 0; PTR(s->reg, 0x10) = 0; PTR(s->reg, 0x14) = 0;
   for (int i = 0; i < TN; i++) {
     u8 *t = s->type[i];
-    *(void ***)t = g_tvt;
+    *(void *P32 *P32 *)t = g_tvt;
     const char *n = nm[fr(0, 4)];
     for (int k = 0; k < 9; k++) t[0x2d + k] = 0;
     for (int k = 0; k < 8 && n[k]; k++) t[0x2d + k] = (u8)n[k];
     PTR(t, 8) = fr(0, 2) ? s->obj[fr(0, TN - 1)] : 0;
     PTR(t, 0x28) = s->ext;
-    *(void ***)s->obj[i] = g_tvt;
+    *(void *P32 *P32 *)s->obj[i] = g_tvt;
     PTR(s->obj[i], 0x24) = s->type[fr(0, TN - 1)];
   }
   for (int i = 0; i < nn; i++) {   /* registry nodes */
@@ -865,3 +866,7 @@ static int t_tload(void) {
   return bad + d;
 }
 const Test typereg_late_tests[] = {{"type load", t_tload}, {0}};
+#else
+const Test typereg_tests[] = {{0}};
+const Test typereg_late_tests[] = {{0}};
+#endif

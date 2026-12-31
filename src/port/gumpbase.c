@@ -8,8 +8,8 @@
 #include "trace.h"
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
-#define P(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(g, o) (*(void ***)(g))[(o) / 4]
+#define P(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(g, o) (*(void *P32 *P32 *)(g))[(o) / 4]
 
 #define SND ((u8 *)0x004a9580)
 #define SND_MUTED GLOBAL(0x0049f280, s32)
@@ -35,8 +35,8 @@
 #define X_GameGumpDtor ORIG(0x00401120, void(__fastcall *)(u8 *))
 #define X_PurgeTree ORIG(0x00401160, void(__thiscall *)(u8 *, s32))
 #define X_RestoreTree ORIG(0x004011a0, void(__thiscall *)(u8 *, s32))
-#define X_FindNext ORIG(0x00401200, s32(__cdecl *)(u8 **, u8 *, s32, s32))
-#define X_FindPrev ORIG(0x004012b0, s32(__cdecl *)(u8 **, u8 *, s32, s32))
+#define X_FindNext ORIG(0x00401200, s32(__cdecl *)(u8 *P32 *, u8 *, s32, s32))
+#define X_FindPrev ORIG(0x004012b0, s32(__cdecl *)(u8 *P32 *, u8 *, s32, s32))
 #define X_PlainCtor ORIG(0x00401360, u8 *(__thiscall *)(u8 *, u8 *, s32, u32))
 #define X_PlainDtor ORIG(0x004013c0, void(__fastcall *)(u8 *))
 #define X_SoundDtor ORIG(0x00401540, void(__fastcall *)(u8 *))
@@ -88,8 +88,8 @@ void __thiscall Gump_RestoreImageTree(u8 *g, s32 all) {
 }
 /* 00401200: the visible focusable gump with the next id above `id`
    (best: the distance so far, -1 none) */
-s32 __cdecl Gump_FindNextById(u8 **out, u8 *g, s32 id, s32 best) {
-  u8 *found = 0;
+s32 __cdecl Gump_FindNextById(u8 *P32 *out, u8 *g, s32 id, s32 best) {
+  u8 *P32 found = 0;
   if (I32(g, 0x38)) return best;
   if (I32(g, 0x4c)) {
     s32 c = I32(g, 0xc);
@@ -101,8 +101,8 @@ s32 __cdecl Gump_FindNextById(u8 **out, u8 *g, s32 id, s32 best) {
   return best;
 }
 /* 004012b0: the one below */
-s32 __cdecl Gump_FindPrevById(u8 **out, u8 *g, s32 id, s32 best) {
-  u8 *found = 0;
+s32 __cdecl Gump_FindPrevById(u8 *P32 *out, u8 *g, s32 id, s32 best) {
+  u8 *P32 found = 0;
   if (I32(g, 0x38)) return best;
   if (I32(g, 0x4c)) {
     s32 c = I32(g, 0xc);
@@ -254,9 +254,9 @@ typedef struct { u32 w[8]; } GEv;
 #define Mission_Command45df30 ORIG(0x0045df30, void(__cdecl *)(s32, s32))
 #define Pointer_SetFrame ORIG(0x00458d00, void(__thiscall *)(u8 *, s32))
 #define Gump_SetHoverHint ORIG(0x00415690, void(__cdecl *)(s32))
-#define SCREEN GLOBAL(0x0049f97c, u8 *)
-#define EVQ GLOBAL(0x004a7b48, u8 *)
-#define POINTER GLOBAL(0x004b19a4, u8 *)
+#define SCREEN GLOBAL(0x0049f97c, u8 *P32)
+#define EVQ GLOBAL(0x004a7b48, u8 *P32)
+#define POINTER GLOBAL(0x004b19a4, u8 *P32)
 #define X_FramedCtor ORIG(0x00401890, u8 *(__thiscall *)(u8 *, u8 *, u8 *, u8 *, s32, u32, u32))
 #define X_FramedDtor ORIG(0x004019b0, void(__fastcall *)(u8 *))
 #define X_SetRect ORIG(0x004019c0, void(__thiscall *)(u8 *, s32, s32, s32, s32))
@@ -419,6 +419,7 @@ const Hook gumpbase_hooks[] = {
   {0x00401e70, (void *)GumpT1F4_OnHover, "GumpT1F4_OnHover"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: every hook against the original on the same random state */
 enum { GB_NG = 8, GB_GSZ = 0x70 };
 static u32 g_gb_seed, g_gb_fold;
@@ -447,7 +448,7 @@ static s32 gb_long(u32 ecx, const u32 *a) {
 }
 static s32 gb_next(u32 ecx, const u32 *a) {   /* a focus search below: the best may change */
   gb_mix(gb_canon(a[0]) + 3 * gb_canon(a[1]) + 5 * a[2] + 7 * a[3]);
-  if (!(gb_rand() & 3)) *(u8 **)a[0] = gb_gump();
+  if (!(gb_rand() & 3)) *(u8 *P32 *)a[0] = gb_gump();
   return gb_rand() & 1 ? (s32)a[3] : gb_r(-1, 9);
 }
 static s32 gb_line(u32 ecx, const u32 *a) { gb_mix(a[0] + 3 * a[1] + 5 * a[2] + 7 * a[3] + 11 * a[4] + 13 * a[5] + 17 * a[6]); return 0; }
@@ -479,7 +480,7 @@ static void gb_setup(void) {
   for (int i = 0; i < GB_NG; i++) {
     u8 *g = g_gb_g[i];
     for (int o = 0; o < GB_GSZ; o += 4) I32(g, o) = gb_rand() & 1 ? gb_r(-2, 12) : (s32)gb_word();
-    *(u32 **)g = g_gb_vt;
+    *(u32 *P32 *)g = g_gb_vt;
     P(g, 4) = 0; P(g, 0x18) = 0; P(g, 0x1c) = 0;
     I32(g, 0xc) = gb_r(0, 12);
     I32(g, 0x38) = !(gb_rand() % 4); I32(g, 0x48) = gb_rand() & 1 ? 4 : gb_r(0, 5); I32(g, 0x4c) = gb_rand() & 1;
@@ -567,7 +568,7 @@ static int t_gumpbase(void) {
         case 0x00401100: case 0x004013a0: case 0x00401520: case 0x00401160: case 0x004011a0: case 0x00401550: case 0x004016e0:
           r = ((u32(__thiscall *)(u8 *, s32))fn)(g, x == 0x00401550 || x == 0x004016e0 ? a1 : gb_r(0, 3)); break;
         case 0x00401130: r = ((u32(__thiscall *)(u8 *, s32, s32))fn)(g, a0, a1); break;
-        case 0x00401200: case 0x004012b0: r = ((u32(__cdecl *)(u8 **, u8 *, s32, s32))fn)(&g_gb_out, g, a0, a1); break;
+        case 0x00401200: case 0x004012b0: r = ((u32(__cdecl *)(u8 *P32 *, u8 *, s32, s32))fn)(&g_gb_out, g, a0, a1); break;
         case 0x004013d0: r = ((u32(__thiscall *)(u8 *, u8 *, u8 *, u8 *, s32, u32, u32))fn)(g, g_gb_iff, g_gb_iff + 4, g2, a0, gb_word(), gb_word()); break;
         case 0x00401890: r = ((u32(__thiscall *)(u8 *, u8 *, u8 *, u8 *, s32, u32, u32))fn)(g, g_gb_iff, g_gb_iff + 4, g2, a0, gb_word(), gb_word()); break;
         case 0x00401b00: r = ((u32(__thiscall *)(u8 *, u8 *, u8 *, u8 *, s32, u32))fn)(g, g_gb_iff, g_gb_iff + 4, g2, a0, gb_word()); break;
@@ -592,3 +593,6 @@ static int t_gumpbase(void) {
   return bad;
 }
 const Test gumpbase_tests[] = {{"gump base", t_gumpbase}, {0}};
+#else
+const Test gumpbase_tests[] = {{0}};
+#endif

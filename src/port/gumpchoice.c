@@ -10,20 +10,20 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U16(p, o) (*(u16 *)((u8 *)(p) + (o)))
-#define P(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(g, o) (*(void ***)(g))[(o) / 4]
+#define P(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(g, o) (*(void *P32 *P32 *)(g))[(o) / 4]
 
 #define SRC_GC ((const char *)0x004a19d0)
 #define FMT_S ((const char *)0x004a05a4)
-#define SCREEN GLOBAL(0x0049f97c, u8 *)
-#define DIB GLOBAL(0x0049f980, u8 **)
+#define SCREEN GLOBAL(0x0049f97c, u8 *P32)
+#define DIB GLOBAL(0x0049f980, u8 *P32 *P32)
 #define LANGUAGE GLOBAL(0x004a9720, s32)
 #define SND ((u8 *)0x004a9580)
 #define SND_MUTED GLOBAL(0x0049f280, s32)
 #define SND_VOLUME GLOBAL(0x0049f278, s32)
-#define FONTS GLOBAL(0x004a95d0, u8 *)
-#define EVQ GLOBAL(0x004a7b48, u8 *)
-#define POINTER GLOBAL(0x004b19a4, u8 *)
+#define FONTS GLOBAL(0x004a95d0, u8 *P32)
+#define EVQ GLOBAL(0x004a7b48, u8 *P32)
+#define POINTER GLOBAL(0x004b19a4, u8 *P32)
 #define GUMP_MODE GLOBAL(0x004a7e40, s32)
 #define LAST_ANSWER ((s8 *)0x004a1170)
 
@@ -150,7 +150,7 @@ u8 *__thiscall ChoiceGump_ctor(u8 *g, u8 *f) {
   if (FindForm(f, 0x45555254, 0)) read_answer(g, f, I32(g, 0x58) ? &A_TRUE_BOTTOM : &A_TRUE_TOP); else { File_Close(f); FatalError((const char *)0x004a1b38, SRC_GC, 0x967); }
   if (FindForm(f, 0x534c4146, 0)) read_answer(g, f, I32(g, 0x58) ? &A_FALS_TOP : &A_FALS_BOTTOM);
   else { File_Close(f); FatalError((const char *)0x004a1b10, SRC_GC, 0x9cf); }
-  u8 *bm = *(u8 **)SCREEN;
+  u8 *bm = *(u8 *P32 *)SCREEN;
   I32(g, 0x24) = 0;
   I32(g, 0x28) = 0;
   I32(g, 0x2c) = I32(bm, 4);
@@ -170,7 +170,7 @@ u8 *__thiscall ChoiceGump_ctor(u8 *g, u8 *f) {
   I32(g, 0x270) = (0x280 - I32(g, 0x270)) / 2;
   I32(g, 0x278) = (0x280 - I32(g, 0x278)) / 2;
   Pointer_SaveRelPos(POINTER);
-  bm = *(u8 **)SCREEN;
+  bm = *(u8 *P32 *)SCREEN;
   s32 x = I32(bm, 4) / 2, y = I32(bm, 8) / 2;
   U16(POINTER, 0x14) = (u16)x;
   U16(POINTER, 0x16) = (u16)y;
@@ -197,12 +197,12 @@ void __fastcall ChoiceGump_dtor(u8 *g) {
   Pointer_RestoreRelPos(POINTER);
   if (I32(g, 0x58)) I32(g, 0x64) = I32(g, 0x64) == 0;
   LAST_ANSWER[I32(g, 0x5c)] = (s8)I32(g, 0x64);
-  u8 *bm = *(u8 **)SCREEN;
+  u8 *bm = *(u8 *P32 *)SCREEN;
   I32(g, 0x24) = 0;
   I32(g, 0x28) = 0;
   I32(g, 0x2c) = I32(bm, 4);
   I32(g, 0x30) = I32(bm, 8);
-  bm = *(u8 **)SCREEN;
+  bm = *(u8 *P32 *)SCREEN;
   Mouse_SetBounds(0, 0, I32(bm, 4), I32(bm, 8));
   GUMP_MODE = I32(g, 0x54);
   Cache_dtor(g + 0x2ac);
@@ -300,6 +300,7 @@ const Hook gumpchoice_hooks[] = {
   {0x00414e70, (void *)ChoiceGump_OnButtonUp, "ChoiceGump_OnButtonUp"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: every hook against the original on the same random state */
 static u32 g_ch_seed, g_ch_fold, g_ch_ev[8], g_ch_vt[24];
 static u8 g_ch_g[0x2d0], g_ch_f[0xa0], g_ch_ptr[0x20], g_ch_bm[0x10], *g_ch_scr, g_ch_fonts[0x20], g_ch_txt[4][0x20];
@@ -385,7 +386,7 @@ static int t_gumpchoice(void) {
       if (x == 0x004149c0 && (ch_rand() & 1)) { P(g_ch_g, 0x280) = 0; }
       for (int i = 0; i < 0xa0; i += 4) *(u32 *)(g_ch_f + i) = ch_word();
       for (int i = 0; i < 0x20; i += 4) { *(u32 *)(g_ch_ptr + i) = ch_word(); *(u32 *)(g_ch_fonts + i) = ch_word(); }
-      *(u32 **)g_ch_ptr = g_ch_vt;
+      *(u32 *P32 *)g_ch_ptr = g_ch_vt;
       I32(g_ch_bm, 4) = ch_r(300, 660); I32(g_ch_bm, 8) = ch_r(190, 500);
       g_ch_scr = g_ch_bm; SCREEN = (u8 *)&g_ch_scr;
       { u32 v = ch_word(); for (u32 i = 0; i < sizeof g_ch_dib; i += 0x100) *(u32 *)(g_ch_dib + i) = v; }
@@ -413,8 +414,11 @@ static int t_gumpchoice(void) {
     if (dd && bad < 12) log_fmt("  %s step %d: hash %x/%x (%u calls) state %x/%x ret %x/%x fold %x/%x\n", hk->name, it, h[0], h[1], g_trace_n, st[0], st[1], rv[0], rv[1], fo[0], fo[1]);
     bad += dd;
   }
-  SND_MUTED = (s32)keep[0]; POINTER = (u8 *)keep[1]; SCREEN = (u8 *)keep[2]; DIB = (u8 **)keep[3]; FONTS = (u8 *)keep[4]; GUMP_MODE = (s32)keep[5]; LANGUAGE = (s32)keep[6];
+  SND_MUTED = (s32)keep[0]; POINTER = (u8 *)keep[1]; SCREEN = (u8 *)keep[2]; DIB = (u8 *P32 *)keep[3]; FONTS = (u8 *)keep[4]; GUMP_MODE = (s32)keep[5]; LANGUAGE = (s32)keep[6];
   for (int i = 0; i < 16; i++) LAST_ANSWER[i] = g_ch_keep_ans[i];
   return bad;
 }
 const Test gumpchoice_tests[] = {{"choice gump", t_gumpchoice}, {0}};
+#else
+const Test gumpchoice_tests[] = {{0}};
+#endif

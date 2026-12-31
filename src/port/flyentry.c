@@ -27,14 +27,14 @@
 #define Mission_FlightLoop ORIG(0x00450690, s32(__fastcall *)(u8 *))
 #define Mission_Destroy ORIG(0x00451140, void(__fastcall *)(u8 *))
 #define Music_StopAndWait ORIG(0x004397a0, void(__cdecl *)(void))
-#define Sound_StopAll ORIG(0x00439140, void(__stdcall *)(s32))
+#define Sound_StopAll ORIG(0x00439140, void(__stdcall *)(THIS_(void *) s32))
 #define Pilot_ctor ORIG(0x00432ba0, u8 *(__fastcall *)(u8 *))
 #define ShipControl_Init ORIG(0x004608a0, void(__thiscall *)(u8 *, u8 *))
 #define Factory_Register ORIG(0x00460800, void(__thiscall *)(u8 *, u8 *))
 #define Flags_Hook426a20 ORIG(0x00426a20, void(__cdecl *)(void))
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
-#define k_Sleep (*(void(__stdcall **)(u32))0x004b5310)
+#define k_Sleep NAT(*(void(__stdcall *P32 *)(u32))0x004b5310)
 #define X_OpenFlightBank ORIG(0x00424bf0, void(__cdecl *)(void))
 #define X_OpenGameflowBank ORIG(0x00424b90, void(__cdecl *)(void))
 #define X_ControlFactory_dtor ORIG(0x004607d0, void(__fastcall *)(u8 *))
@@ -57,7 +57,7 @@ void __cdecl Audio_OpenGameflowBank(void) { open_bank(1); }
 void __cdecl Audio_OpenFlightBank(void) { open_bank(0); }
 
 static void clear_screen(void) {
-  u32 *d = *GLOBAL(0x0049f980, u32 **);
+  u32 *d = *GLOBAL(0x0049f980, u32 *P32 *P32);
   for (u32 i = 0; i < 0x12c00; i++) d[i] = 0;
   Video_ClearScreen();
 }
@@ -99,7 +99,7 @@ s32 __cdecl Mission_Fly(const char *name) {
     return -1;
   }
   Music_StopAndWait();
-  Sound_StopAll(0);
+  Sound_StopAll(THISARG_(0) 0);
   Mission_Destroy(m);
   k_Sleep(500);
   X_OpenGameflowBank();
@@ -149,6 +149,7 @@ const Hook flyentry_hooks[] = {
   {0x00460830, (void *)ControlFactory_Create, "ControlFactory_Create"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: the callees stubbed; the stack mission's pieces checked by
    their offsets from its base (taken at the first list init) */
 static u32 g_fe_m, g_fe_fold, g_fe_r;
@@ -216,7 +217,7 @@ static int t_flyentry(void) {
     u32 h[2], o[2][NF + 6];
     for (int s = 0; s < 2; s++) {
       for (int k = 0; k < NF; k++) *(u32 *)fl[k] = fv[k];
-      *(u8 **)0x0049f980 = g_fe_surf; *(u8 **)g_fe_surf = g_fe_scr;
+      *(u8 *P32 *)0x0049f980 = g_fe_surf; *(u8 *P32 *)g_fe_surf = g_fe_scr;
       for (int k = 0; k < 64; k++) g_fe_scr[k * 0x12c0] = (u8)(k + 1);
       g_fe_scr[0x4b000 - 1] = 9;
       for (int k = 0; k < 4; k++) ((u32 *)g_fe_heap)[k] = 0; for (int k = 0; k < 4; k++) ((u32 *)g_fe_heap)[0x40 + k] = fac[k];
@@ -224,7 +225,7 @@ static int t_flyentry(void) {
       for (int k = 0; k < ND; k++) { wd[k] = defs[k]; if (wd[k].addr == x) wd[k].addr = 0; }
       void *fn = s ? hk->fn : (void *)x;
       trace_begin(wd, ND);
-      *(void **)0x004b5310 = g_trace_thunks[ND - 1];
+      *(void *P32 *)0x004b5310 = g_trace_thunks[ND - 1];
       u32 ret = 0;
       switch (x) {
         case 0x00424c50: fe_call_fly(fn, (const char *)0x004a4190); ret = g_fe_ret + g_fe_regs * 0x10000000u; break;
@@ -251,3 +252,6 @@ static int t_flyentry(void) {
   return bad;
 }
 const Test flyentry_tests[] = {{"fly entry", t_flyentry}, {0}};
+#else
+const Test flyentry_tests[] = {{0}};
+#endif

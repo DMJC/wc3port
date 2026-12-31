@@ -19,7 +19,7 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define g_NoTransform GLOBAL(0x004a80a0, u8)
 #define g_SkipFlagged GLOBAL(0x004a3c88, u8)
 #define g_ObjBeyondNear GLOBAL(0x004a7f98, u8)
@@ -83,7 +83,7 @@ static u8 clip_sum(u8 *f, int nv) {
 }
 /* transform and project the face's vertices not yet in the cache */
 static void transform_vertices(u8 *f, int nv) {
-  u8 **mv = (u8 **)(PTR(f, 4) + 0x28);
+  u8 *P32 *mv = (u8 *P32 *)(PTR(f, 4) + 0x28);
   for (int i = 0; i < nv; i++) {
     u8 *m = mv[i], *sv = PTR(f, 8 + 4 * i);
     if (U8(sv, 0x15)) continue;
@@ -164,23 +164,23 @@ static u8 supr_transform_project(u8 *f, int nv) {
       ExtentSphere_Init(ext, &radius, pos, (const char *)0x004a09c0);   /* "BIGSPHER" */
     }
     sub = PTR(f, sub_at);
-    u8 *node = *(u8 **)PTR(PTR(sub, 4), 0xb0);
+    u8 *node = *(u8 *P32 *)PTR(PTR(sub, 4), 0xb0);
     Matrix3_Copy_(g_ExtObjOrient, (s32 *)(PTR(sub, 8) + 0x34));
     Matrix3_Copy_(g_ExtViewOrient, (s32 *)0x004b3568);
     u8 *obj = PTR(PTR(f, sub_at), 8);
     for (int i = 0; i < 3; i++) g_ExtRelPos[i] = VIEW_POS[i] - I32(obj, 0x28 + 4 * i);
     g_ExtFlag = 0;
     u8 hit = 0;
-    for (; node && !hit; node = PTR(node, 4)) hit = ((u8(__thiscall *)(u8 *, u8 *))(*(void ***)node)[1])(node, ext);
+    for (; node && !hit; node = PTR(node, 4)) hit = ((u8(__thiscall *)(u8 *, u8 *))(*(void *P32 *P32 *)node)[1])(node, ext);
     operator_delete(ext);
     if (!hit || !(sub = PTR(f, sub_at))) return clip_sum(f, nv) == nv ? 0 : res;
   } else {
     if (!res) return 0;
-    if (((s32(__fastcall *)(u8 *))(*(void ***)f)[2])(f) > param) return res;
+    if (((s32(__fastcall *)(u8 *))(*(void *P32 *P32 *)f)[2])(f) > param) return res;
     if (!(sub = PTR(f, sub_at))) return 0;
   }
   u8 keep = g_ObjBeyondNear;
-  ((void(__fastcall *)(u8 *))(*(void ***)sub)[1])(sub);
+  ((void(__fastcall *)(u8 *))(*(void *P32 *P32 *)sub)[1])(sub);
   g_ObjBeyondNear = keep;
   return 0;
 }
@@ -231,6 +231,7 @@ const Hook face_hooks[] = {
   {0},
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-tests (early: originals through ORIG) */
 static s32 fr(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
 typedef struct {
@@ -469,3 +470,7 @@ static int t_vcache(void) {
   return bad;
 }
 const Test face_late_tests[] = {{"VertexCache_Init/Free", t_vcache}, {0}};
+#else
+const Test face_tests[] = {{0}};
+const Test face_late_tests[] = {{0}};
+#endif

@@ -167,6 +167,7 @@ const Hook math_hooks[] = {
   {0}
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-tests: ported vs original on deterministic random inputs */
 #define N 20000
 static s32 rnd(void) { u32 r = rng_next(); switch (r & 3) { case 0: return (s32)rng_next(); case 1: return (s32)(rng_next() >> 8) - 0x800000; case 2: return (s32)(rng_next() & 0xffff) - 0x8000; default: return (s32)(rng_next() >> 20) - 0x800; } }
@@ -245,3 +246,6 @@ const Test math_tests[] = {
   {"Vec3_Cross", t_cross}, {"Vec3_MulMatrix", t_mm}, {"Vec3_MulMatrixT", t_mmt},
   {"Vec3_ApproxLength", t_alen}, {"Fixed16_MulTo", t_m16}, {"Fixed16 rounding mul/div", t_f16}, {0}
 };
+#else
+const Test math_tests[] = {{0}};
+#endif

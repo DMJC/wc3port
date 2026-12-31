@@ -15,15 +15,15 @@
 #define ll_div ORIG(0x00490890, s64(__stdcall *)(s64, s64))
 
 /* COM calls by vtable offset */
-#define COM(obj, off, type) ((type)((*(void ***)(obj))[(off) / 4]))
+#define COM(obj, off, type) ((type)((*(void *P32 *P32 *)(obj))[(off) / 4]))
 typedef s32(__stdcall *DsbPosFn)(void *, u32 *, u32 *);
-typedef s32(__stdcall *DsbLockFn)(void *, u32, u32, u8 **, u32 *, u8 **, u32 *, u32);
+typedef s32(__stdcall *DsbLockFn)(void *, u32, u32, u8 *P32 *, u32 *, u8 *P32 *, u32 *, u32);
 typedef s32(__stdcall *DsbUnlockFn)(void *, u8 *, u32, u8 *, u32);
 typedef s32(__stdcall *DsbPlayFn)(void *, u32, u32, u32);
 typedef s32(__stdcall *ComFn)(void *);
 typedef s32(__stdcall *DsbSetPosFn)(void *, u32);
 typedef s32(__stdcall *DsbFormatFn)(void *, void *, u32, u32 *);
-typedef s32(__stdcall *DsCreateFn)(void *, void *, void ***, void *);
+typedef s32(__stdcall *DsCreateFn)(void *, void *, void *P32 *P32 *, void *);
 #define DSB_Release(b) COM(b, 0x08, ComFn)(b)
 #define DSB_GetPos(b, p, w) COM(b, 0x10, DsbPosFn)(b, p, w)
 #define DSB_GetFormat(b, f, n, w) COM(b, 0x14, DsbFormatFn)(b, f, n, w)
@@ -35,7 +35,7 @@ typedef s32(__stdcall *DsCreateFn)(void *, void *, void ***, void *);
 #define DS_CreateBuffer(d, desc, out) COM(d, 0x0c, DsCreateFn)(d, desc, out, 0)
 
 typedef struct { u16 tag, channels; u32 rate, bytes_per_sec; u16 block_align, bits, extra; } WaveFormat;
-typedef struct { u32 size, flags, bytes, reserved; WaveFormat *format; } DsBufferDesc;
+typedef struct { u32 size, flags, bytes, reserved; WaveFormat *P32 format; } DsBufferDesc;
 
 static void zero_state(SigMovie *m) { u32 *p = (u32 *)m + 1; for (int i = 0; i < 0x3a; i++) p[i] = 0; }
 
@@ -92,7 +92,7 @@ s32 __thiscall AudioRing_Write(SigMovie *m, const u8 *src, s32 n) {
   return take;
 }
 
-s32 __thiscall AudioRing_Read(SigMovie *m, u8 **out, s32 n) {
+s32 __thiscall AudioRing_Read(SigMovie *m, u8 *P32 *out, s32 n) {
   if (AudioRing_Used(m) <= n) n = AudioRing_Used(m);
   if (n <= 0) return 0;
   s32 got = m->ring + m->ring_size - m->ring_out;
@@ -192,7 +192,7 @@ s32 __thiscall SigMovie_QueueAudio(SigMovie *m, const u8 *src, u32 n, u32 flags)
     }
     if (flags & 2) return 0;
   }
-  u8 *p1, *p2;
+  u8 *P32 p1, *P32 p2;
   u32 n1, n2;
   if (DSB_Lock(m->dsbuffer, 0, n, &p1, &n1, &p2, &n2, 0) != 0) return 0;
   if (m->playing && (s32)(m->audio_block - n) < (s32)room) m->underrun = 1;
@@ -246,7 +246,7 @@ s32 __fastcall SigMovie_NextFrame(SigMovie *m) {
     if (t + tpf + tpf < now) m->start_time = now;   /* too far behind: resync */
   }
   if (m->frames[m->head]) {
-    r = m->vtable->present(m, m->frames_left > 0 && m->underrun ? 1 : 0);
+    r = NAT(m->vtable->present)(m, m->frames_left > 0 && m->underrun ? 1 : 0);
     if (m->frames[m->head]) m->stream->base.released = m->frames[m->head];
     m->frames[m->head] = 0;
     m->texts[m->head] = 0;
@@ -272,7 +272,7 @@ s32 __thiscall SigMovie_RunFrames(SigMovie *m, s32 n) {
     if (m->prefilled) {
       int clock = 1;
       if (m->dsbuffer) {
-        u8 *p;
+        u8 *P32 p;
         u32 got = AudioRing_Read(m, &p, m->audio_len);
         if (got) {
           if (got < m->audio_len || !SigMovie_QueueAudio(m, p, got, m->playing ? 2 : 0))
@@ -296,7 +296,7 @@ s32 __thiscall SigMovie_RunFrames(SigMovie *m, s32 n) {
       m->shots[t] = (u8)b->shot;
       m->frame_no[t] = b->frame;
       m->texts[t] = 0;
-      if (!b->vtable->readNextVideoFrame(b, &m->frames[t])) {
+      if (!NAT(b->vtable->readNextVideoFrame)(b, &m->frames[t])) {
         m->frames_left = 0;
         m->frames_pending = SigMovie_QueueCount(m);
       } else {
@@ -304,13 +304,13 @@ s32 __thiscall SigMovie_RunFrames(SigMovie *m, s32 n) {
         m->frames_left--;
         s32 chunks = 0;
         do {
-          void *a;
+          void *P32 a;
           s32 got;
-          while ((got = b->vtable->readNextAudioFrame(b, &a)) != 0) {
+          while ((got = NAT(b->vtable->readNextAudioFrame)(b, &a)) != 0) {
             AudioRing_Write(m, a, got);
             if (chunks++ != 0) m->audio_queued -= got;
           }
-        } while (b->vtable->readNextTextFrame(b, &m->texts[m->tail]));
+        } while (NAT(b->vtable->readNextTextFrame)(b, &m->texts[m->tail]));
         if (m->dsbuffer && chunks == 0) SigMovie_FlushAudio(m);
         m->tail = (m->tail + 1) & 7;
       }
@@ -348,6 +348,7 @@ const Hook sigmovie_hooks[] = {
   {0x00456fb0, (void *)AudioRing_Read, "AudioRing_Read"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test: an original and a ported SigMovie each play the same
    movie branch from their own (ported, already verified) streamer into a
    fake DirectSound whose play cursor advances by a fixed step per query.
@@ -355,10 +356,10 @@ const Hook sigmovie_hooks[] = {
    frame clock is made instant (ticks_per_frame 0) so the test runs at full
    speed; the sound-cursor clock is exercised as is. */
 typedef struct {
-  SigMovie *(__fastcall *ctor)(SigMovie *);
-  s32(__thiscall *init)(SigMovie *, void *, void *, SigStreamer *, u32);
-  s32(__thiscall *run)(SigMovie *, s32);
-  SigMovie *(__thiscall *ddtor)(SigMovie *, u32);
+  SigMovie *(__fastcall *P32 ctor)(SigMovie *);
+  s32(__thiscall *P32 init)(SigMovie *, void *, void *, SigStreamer *, u32);
+  s32(__thiscall *P32 run)(SigMovie *, s32);
+  SigMovie *(__thiscall *P32 ddtor)(SigMovie *, u32);
 } MovImpl;
 static const MovImpl V_ORIG = {(void *)0x456410, (void *)0x4564d0, (void *)0x4567a0, (void *)0x4563f0};
 static const MovImpl V_PORT = {SigMovie_ctor, SigMovie_Init, SigMovie_RunFrames, SigMovie_DeletingDtor};
@@ -366,7 +367,7 @@ static const MovImpl V_PORT = {SigMovie_ctor, SigMovie_Init, SigMovie_RunFrames,
 #define CB_SEEK ((XlSeekFn)0x0041c1e0)
 #define TreeFile_ctor_orig ORIG(0x00484910, TreeFile *(__fastcall *)(TreeFile *))
 #define MemBlock_dtor_orig ORIG(0x00484780, void(__fastcall *)(MemBlock *))
-#define g_TreeFiles ((TreeFile **)0x004b2518)
+#define g_TreeFiles ((TreeFile *P32 *)0x004b2518)
 
 #define TR_MAX 0x40000
 static u32 *g_tr;          /* current trace */
@@ -380,10 +381,10 @@ static void tr(u32 a, u32 b, u32 c) {
 static u32 hash(const u8 *p, u32 n) { u32 h = 2166136261u; while (n--) h = (h ^ *p++) * 16777619u; return h; }
 
 /* fake IDirectSoundBuffer / primary / IDirectSound */
-typedef struct { void **vt; u32 size, play, step, locks; u8 *mem; } FakeDsb;
+typedef struct { void *P32 *P32 vt; u32 size, play, step, locks; u8 *P32 mem; } FakeDsb;
 static FakeDsb g_dsb, g_prim;
 static void *g_ds_vt[4], *g_dsb_vt[20];
-static struct { void **vt; } g_ds = {g_ds_vt};
+static struct { void *P32 *P32 vt; } g_ds = {g_ds_vt};
 static u8 g_dsmem[0x10000];
 static s32 __stdcall f_release(FakeDsb *b) { tr(0xd5000008, b == &g_dsb, 0); return 0; }
 static s32 __stdcall f_getpos(FakeDsb *b, u32 *p, u32 *w) {
@@ -422,7 +423,7 @@ static s32 __stdcall f_create(void *ds, DsBufferDesc *d, void ***out, void *u) {
   tr(w->block_align | w->bits << 16, w->extra, 0);
   g_dsb.size = d->bytes; g_dsb.play = 0; g_dsb.mem = g_dsmem;
   mem_set(g_dsmem, 0, sizeof g_dsmem);
-  *out = (void **)&g_dsb;
+  *out = (void *P32 *)&g_dsb;
   return 0;
 }
 
@@ -451,13 +452,13 @@ static int run_one(const char *arc, const char *name, int which, u32 max_segs, i
   SigStreamer *s = SigStreamer_ctor(XL_new(sizeof(SigStreamer)));
   if (!SigStreamer_InitCallbacks(s, CB_READ, (u32)&g_f, CB_SEEK, (u32)&g_f, 0)) { bad = 1; goto del_stream; }
   SigMovie *m = (SigMovie *)g_movie[which];
-  im->ctor(m);
+  NAT(im->ctor)(m);
   g_rec_vt = *SIGMOVIE_VTABLE;
   g_rec_vt.present = rec_present;
   m->vtable = &g_rec_vt;
   g_dsb.vt = g_dsb_vt; g_prim.vt = g_dsb_vt;
   g_dsb.step = 0x2e0; g_prim.size = 0x10000;
-  s32 ok = im->init(m, sound ? (void *)&g_ds : 0, sound ? (void *)&g_prim : 0, s, 0x10000);
+  s32 ok = NAT(im->init)(m, sound ? (void *)&g_ds : 0, sound ? (void *)&g_prim : 0, s, 0x10000);
   tr(0x11117000, ok, m->audio_len);
   tr(m->audio_block, m->ring_size, g_SigMovieError);
   if (ok) {
@@ -468,14 +469,14 @@ static int run_one(const char *arc, const char *name, int which, u32 max_segs, i
         tr(0x33337000 | br, ok2, s->base.pos);
         if (!ok2) continue;
         while (XL_read_ahead(&s->base)) {}
-        s32 r = im->run(m, 0x7fffffff);
+        s32 r = NAT(im->run)(m, 0x7fffffff);
         tr(0x22227000 | br, r, m->frames_shown);
         tr(m->audio_queued, m->block_pos, m->frames_pending);
       }
     } else if (SigStreamer_SeekBranch(s, 0)) {
       while (XL_read_ahead(&s->base)) {}         /* as Movie_Play does */
       for (u32 seg = 0; seg < max_segs; seg++) {   /* each BRCH-ended segment */
-        s32 r = im->run(m, 0x7fffffff);
+        s32 r = NAT(im->run)(m, 0x7fffffff);
         tr(0x22227000 | seg, r, m->frames_shown);
         tr(m->audio_queued, m->block_pos, m->frames_pending);
         if (!m->frames_shown) break;
@@ -484,9 +485,9 @@ static int run_one(const char *arc, const char *name, int which, u32 max_segs, i
       }
     }
   }
-  im->ddtor(m, 0);
+  NAT(im->ddtor)(m, 0);
 del_stream:
-  s->base.vtable->deleting_dtor(&s->base, 1);
+  NAT(s->base.vtable->deleting_dtor)(&s->base, 1);
   File_Close(&g_f);
 close:
   File_Close(&g_tre.file);
@@ -498,7 +499,7 @@ out:
 }
 
 static int t_sigmovie(void) {
-  static const struct { const char *arc, *name; u32 segs; } list[] = {
+  static const struct { const char *P32 arc, *P32 name; u32 segs; } list[] = {
     {"CD1MOVIE.TRE", "..\\..\\DATA\\MOVIES\\ORIGIN_S.MVE", 4},
     {"CD1MOVIE.TRE", "..\\..\\DATA\\MOVIES\\SC_10.MVE", 8},
     {"CD1MOVIE.TRE", "..\\..\\DATA\\MOVIES\\SC_11.MVE", 20},
@@ -531,3 +532,6 @@ static int t_sigmovie(void) {
   return bad;
 }
 const Test sigmovie_tests[] = {{"SigMovie (fake DirectSound)", t_sigmovie}, {0}};
+#else
+const Test sigmovie_tests[] = {{0}};
+#endif

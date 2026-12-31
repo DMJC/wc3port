@@ -27,7 +27,7 @@ u32 __cdecl File_ReadMemory(FileBase *f, void *buf, u32 n);
 s32 __thiscall File_OpenMemBlock(FileBase *f, const char *name, MemBlock *b);
 s32 __cdecl Lzw_Decode(u8 *dst, u8 *src, s32 total, s32 got, FileBase *file);
 s32 __cdecl RefPack_Decode(u8 *dst, u8 *src, s32 total, s32 got, FileBase *file);
-s32 __cdecl File_OpenWin32(const char *name, s32 mode, HANDLE *out, DWORD attrs);
+s32 __cdecl File_OpenWin32(const char *name, s32 mode, HANDLE P32 *out, DWORD attrs);
 BOOL __cdecl File_CloseWin32(HANDLE f);
 
 /* xan.c */

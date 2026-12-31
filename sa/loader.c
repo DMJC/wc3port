@@ -9,6 +9,12 @@
    A call into code that is not ported stops at its int3: the signal handler
    names the function and its callers. No original instruction runs.
 
+   The 64-bit build (build64.sh) keeps the game's 32-bit data layout: every
+   address the game can store is below 2 GB (positive as an int, as the
+   port's casts assume): this binary is linked at 256 MB, the C heap grows
+   from its end (glibc kept off mmap), sa_low_map hands out mappings from
+   2 GB down, and the game runs on a stack mapped there.
+
    Environment:
      WC3SA_EXE   path of WC3W.EXE (default: ./WC3W.EXE, then the GOG install)
      WC3SA_LOG   log file (default wc3sa.log in the working directory)
@@ -16,6 +22,7 @@
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <fcntl.h>
+#include <malloc.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
@@ -81,14 +88,39 @@ const char *sa_func_name(u32 a, u32 *start) {
   return g_funcs[k].name;
 }
 /* an address in words: "Name+off" for the image, "symbol+off" for this binary */
-static void describe(u32 a, char *out, int n) {
+static void describe(unsigned long a, char *out, int n) {
   u32 st;
-  const char *nm = a >= TEXT_START && a < TEXT_END ? sa_func_name(a, &st) : 0;
-  if (nm) { snprintf(out, n, "%06x %s+%x", a, nm, a - st); return; }
+  const char *nm = a >= TEXT_START && a < TEXT_END ? sa_func_name((u32)a, &st) : 0;
+  if (nm) { snprintf(out, n, "%06lx %s+%lx", a, nm, a - st); return; }
   Dl_info di;
-  if (dladdr((void *)a, &di) && di.dli_sname) { snprintf(out, n, "%08x %s+%x", a, di.dli_sname, a - (u32)di.dli_saddr); return; }
-  if (dladdr((void *)a, &di) && di.dli_fname) { snprintf(out, n, "%08x (%s)", a, di.dli_fname); return; }
-  snprintf(out, n, "%08x", a);
+  if (dladdr((void *)a, &di) && di.dli_sname) { snprintf(out, n, "%08lx %s+%lx", a, di.dli_sname, a - (unsigned long)di.dli_saddr); return; }
+  if (dladdr((void *)a, &di) && di.dli_fname) { snprintf(out, n, "%08lx (%s)", a, di.dli_fname); return; }
+  snprintf(out, n, "%08lx", a);
+}
+
+/* ---- memory the game can point at (64-bit: below 2 GB; 32-bit: anywhere) */
+#if defined(__x86_64__)
+static pthread_mutex_t g_lowmu = PTHREAD_MUTEX_INITIALIZER;
+#endif
+void *sa_low_map(unsigned long n) {
+  n = (n + 0xffff) & ~0xfffful;
+#if defined(__x86_64__)
+  static unsigned long top = 0x80000000ul;
+  pthread_mutex_lock(&g_lowmu);
+  void *r = 0;
+  while (top >= n + 0x20000000ul) {   /* (the C heap grows up from 256 MB) */
+    top -= n;
+    void *p = mmap((void *)top, n, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+    if (p == (void *)top) { r = p; break; }
+    if (p != MAP_FAILED) munmap(p, n);
+  }
+  pthread_mutex_unlock(&g_lowmu);
+  if (!r) sa_fatal("no memory below 2 GB for %lu bytes", n);
+  return r;
+#else
+  void *p = mmap(0, n, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  return p == MAP_FAILED ? 0 : p;
+#endif
 }
 
 /* ---- the image */
@@ -152,10 +184,10 @@ static int text_write(u32 at, const u8 *b, int n, const char *what) {
   return 1;
 }
 static int put_jump(u32 at, void *fn, const char *what) {
-  if (at >= 0x004b5000 && at < 0x004b6000) { *(void **)at = fn; return 1; }   /* an import slot */
+  if (at >= 0x004b5000 && at < 0x004b6000) { *(u32 *)(unsigned long)at = (u32)(unsigned long)fn; return 1; }   /* an import slot (4 bytes) */
   if (at < TEXT_START || at + 5 > TEXT_END) { sa_log("hook %s at %x: not in the code section\n", what, at); return 0; }
   u8 b[5] = {0xe9};
-  *(s32 *)(b + 1) = (s32)((u32)fn - (at + 5));
+  *(s32 *)(b + 1) = (s32)((unsigned long)fn - (at + 5));
   return text_write(at, b, 5, what);
 }
 /* one-instruction stubs, from their kind:
@@ -166,6 +198,37 @@ typedef struct { u32 addr; int kind; u32 value; int pop; } Stub;
 static const Stub g_stubs[] = {
 #include "gen/stubs.h"
 };
+#if defined(__x86_64__)
+/* the same stubs for the 64-bit port's calls (System V: the first argument
+   in rdi, the callee pops nothing; addresses fit 32 bits, so 32-bit
+   results zero-extended do). An import thunk (6 bytes, jmp [slot]) becomes
+   a jump to a trampoline that reads the 4-byte slot. */
+static u8 *g_tramp;
+static int g_ntramp;
+static int put_stub(const Stub *s) {
+  u8 b[8]; int n = 0;
+  if (s->kind == 7) { b[0] = 0xe9; *(s32 *)(b + 1) = (s32)(s->value - (s->addr + 5)); return text_write(s->addr, b, 5, "jump thunk"); }
+  if (s->kind == 6) {
+    if (!g_tramp) g_tramp = sa_low_map(0x10000);
+    u8 *t = g_tramp + 16 * g_ntramp++;
+    t[0] = 0x8b; t[1] = 0x04; t[2] = 0x25; memcpy(t + 3, &s->value, 4);   /* mov eax, [slot] */
+    t[7] = 0xff; t[8] = 0xe0;                                              /* jmp rax */
+    b[0] = 0xe9; *(s32 *)(b + 1) = (s32)((unsigned long)t - (s->addr + 5));
+    return text_write(s->addr, b, 5, "import thunk");
+  }
+  switch (s->kind) {
+    case 1: b[n++] = 0x31; b[n++] = 0xc0; break;                     /* xor eax, eax */
+    case 2: b[n++] = 0xb0; b[n++] = (u8)s->value; break;              /* mov al, v */
+    case 3: b[n++] = 0x89; b[n++] = 0xf8; break;                     /* mov eax, edi (this) */
+    case 4: b[n++] = 0xb8; memcpy(b + n, &s->value, 4); n += 4; break;   /* mov eax, v */
+    case 5: b[n++] = 0x30; b[n++] = 0xc0; break;                     /* xor al, al */
+    case 8: b[n++] = 0x8b; b[n++] = 0x47; b[n++] = (u8)s->value; break;   /* mov eax, [rdi+v] */
+    case 9: b[n++] = 0x8d; b[n++] = 0x47; b[n++] = (u8)s->value; break;   /* lea eax, [rdi+v] */
+  }
+  b[n++] = 0xc3;
+  return text_write(s->addr, b, n, "stub");
+}
+#else
 static int put_stub(const Stub *s) {
   u8 b[12]; int n = 0;
   if (s->kind == 7) { b[0] = 0xe9; *(s32 *)(b + 1) = (s32)(s->value - (s->addr + 5)); return text_write(s->addr, b, 5, "jump thunk"); }
@@ -182,6 +245,7 @@ static int put_stub(const Stub *s) {
   if (s->pop) { b[n++] = 0xc2; b[n++] = (u8)s->pop; b[n++] = (u8)(s->pop >> 8); } else b[n++] = 0xc3;
   return text_write(s->addr, b, n, "stub");
 }
+#endif
 
 /* ---- imports */
 typedef struct { u32 slot; const char *dll, *name; } ImportRow;
@@ -195,66 +259,113 @@ SA_CDECL void sa_missing_import(u32 i) {
 }
 static u8 *g_thunks;   /* the missing imports' thunks (16 bytes each) */
 static void fill_imports(void) {
-  u8 *th = g_thunks = mmap(0, NIMPORTS * 16, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  u8 *th = g_thunks = sa_low_map(NIMPORTS * 16);
   int nmiss = 0;
   for (int i = 0; i < NIMPORTS; i++) {
     void *fn = 0;
     for (int t = 0; g_import_tables[t] && !fn; t++)
       for (const SaImport *s = g_import_tables[t]; s->name; s++)
         if (!strcasecmp(s->dll, g_imports[i].dll) && !strcmp(s->name, g_imports[i].name)) { fn = s->fn; break; }
-    if (!fn) {   /* push i; call sa_missing_import */
+    if (!fn) {
       u8 *p = th + 16 * i;
+#if defined(__x86_64__)   /* mov edi, i; jmp sa_missing_import */
+      p[0] = 0xbf; memcpy(p + 1, &i, 4);
+      p[5] = 0xe9; *(s32 *)(p + 6) = (s32)((unsigned long)sa_missing_import - (unsigned long)(p + 10));
+#else                     /* push i; call sa_missing_import */
       p[0] = 0x68; memcpy(p + 1, &i, 4);
       p[5] = 0xe8; *(s32 *)(p + 6) = (s32)((u32)sa_missing_import - (u32)(p + 10));
+#endif
       fn = p; nmiss++;
     }
-    *(void **)g_imports[i].slot = fn;
+    *(u32 *)(unsigned long)g_imports[i].slot = (u32)(unsigned long)fn;   /* (4-byte slots) */
   }
   (void)nmiss;
 }
 static void report_imports(void) {   /* (after the hooks: some slots are the port's) */
   int n = 0;
   for (int i = 0; i < NIMPORTS; i++) {
-    u32 v = *(u32 *)g_imports[i].slot;
-    if (v - (u32)g_thunks < (u32)NIMPORTS * 16) n++;
+    u32 v = *(u32 *)(unsigned long)g_imports[i].slot;
+    if (v - (u32)(unsigned long)g_thunks < (u32)NIMPORTS * 16) n++;
   }
   sa_log("imports: %d slots, %d not implemented (used only by the C runtime's own code)\n", NIMPORTS, n);
 }
 
 /* ---- traps and faults */
+static unsigned long sa_stack_lo, sa_stack_hi;   /* the game's stack (64-bit: switched to at start) */
+#if defined(__x86_64__)
+#define R_IP REG_RIP
+#define R_SP REG_RSP
+typedef unsigned long uword;
+#else
+#define R_IP REG_EIP
+#define R_SP REG_ESP
+typedef u32 uword;
+#endif
+/* debugging: the call chain to here (unwound by the C library), to the log */
+#include <execinfo.h>
+void sa_backtrace(const char *why) {
+  char d[160];
+  sa_log("*** %s: call chain\n", why);
+#if defined(__x86_64__)
+  /* (the frame-pointer chain: the 64-bit build keeps frame pointers) */
+  extern char __executable_start[], etext[];
+  uword *fp = __builtin_frame_address(0);
+  for (int i = 0; i < 40 && fp; i++) {
+    uword ret = fp[1], *up = (uword *)fp[0];
+    if (ret < (uword)__executable_start || ret >= (uword)etext) break;
+    describe(ret, d, sizeof d); sa_log("    %s\n", d);
+    if (up <= fp) break;
+    fp = up;
+  }
+#else
+  void *f[40];
+  int n = backtrace(f, 40);
+  for (int i = 1; i < n; i++) { describe((unsigned long)f[i], d, sizeof d); sa_log("    %s\n", d); }
+#endif
+}
 static void on_signal(int sig, siginfo_t *si, void *ucv) {
   ucontext_t *uc = ucv;
-  u32 eip = uc->uc_mcontext.gregs[REG_EIP], esp = uc->uc_mcontext.gregs[REG_ESP];
+  uword ip = (uword)uc->uc_mcontext.gregs[R_IP], sp = (uword)uc->uc_mcontext.gregs[R_SP];
   char d[160];
-  if (sig == SIGTRAP && eip - 1 >= TEXT_START && eip - 1 < TEXT_END) {
-    u32 at = eip - 1, st;
+  if (sig == SIGTRAP && ip - 1 >= TEXT_START && ip - 1 < TEXT_END) {
+    u32 at = (u32)(ip - 1), st;
     const char *nm = sa_func_name(at, &st);
     sa_log("\n*** unported code: %06x %s%s\n", at, nm ? nm : "(no function)", nm && st != at ? " (inside)" : "");
   } else {
-    describe(eip, d, sizeof d);
+    describe(ip, d, sizeof d);
     sa_log("\n*** signal %d at %s, address %p\n", sig, d, si->si_addr);
+#if defined(__x86_64__)
+    const greg_t *g = uc->uc_mcontext.gregs;
+    sa_log("    rax %lx rbx %lx rcx %lx rdx %lx rsi %lx rdi %lx rbp %lx rsp %lx\n",
+           (uword)g[REG_RAX], (uword)g[REG_RBX], (uword)g[REG_RCX], (uword)g[REG_RDX],
+           (uword)g[REG_RSI], (uword)g[REG_RDI], (uword)g[REG_RBP], sp);
+#else
     sa_log("    eax %08x ebx %08x ecx %08x edx %08x esi %08x edi %08x ebp %08x esp %08x\n",
            (u32)uc->uc_mcontext.gregs[REG_EAX], (u32)uc->uc_mcontext.gregs[REG_EBX], (u32)uc->uc_mcontext.gregs[REG_ECX],
            (u32)uc->uc_mcontext.gregs[REG_EDX], (u32)uc->uc_mcontext.gregs[REG_ESI], (u32)uc->uc_mcontext.gregs[REG_EDI],
-           (u32)uc->uc_mcontext.gregs[REG_EBP], esp);
+           (u32)uc->uc_mcontext.gregs[REG_EBP], (u32)sp);
+#endif
   }
   /* return addresses on the stack: into the image's jumps' callers (this binary) */
   extern char __executable_start[], etext[];
   int n = 0;
-  u32 top = esp + 8192;
-  pthread_attr_t at;
-  void *sb; size_t ssz;
-  if (!pthread_getattr_np(pthread_self(), &at)) {   /* (not past the stack's end) */
-    if (!pthread_attr_getstack(&at, &sb, &ssz) && (u32)sb + ssz > esp) top = (u32)sb + ssz;
-    pthread_attr_destroy(&at);
+  uword top = sp + 8192;
+  if (sa_stack_lo && sp >= sa_stack_lo && sp < sa_stack_hi) top = sa_stack_hi;   /* (the game's own stack) */
+  else {
+    pthread_attr_t at;
+    void *sb; size_t ssz;
+    if (!pthread_getattr_np(pthread_self(), &at)) {   /* (not past the stack's end) */
+      if (!pthread_attr_getstack(&at, &sb, &ssz) && (uword)sb + ssz > sp) top = (uword)sb + ssz;
+      pthread_attr_destroy(&at);
+    }
   }
-  for (int i = 0; i < 2048 && n < 16 && esp + 4 * i + 4 <= top; i++) {
-    u32 v = ((u32 *)esp)[i];
-    if (v >= (u32)__executable_start && v < (u32)etext) {
+  for (int i = 0; i < 4096 && n < 16 && sp + sizeof(uword) * (i + 1) <= top; i++) {
+    uword v = ((uword *)sp)[i];
+    if (v >= (uword)__executable_start && v < (uword)etext) {
       const u8 *c = (const u8 *)v;
       if (c[-5] != 0xe8 && c[-2] != 0xff && c[-3] != 0xff && c[-6] != 0xff) continue;   /* after a call */
       describe(v, d, sizeof d);
-      sa_log("    stack+%04x %s\n", i * 4, d);
+      sa_log("    stack+%04x %s\n", i * (int)sizeof(uword), d);
       n++;
     }
   }
@@ -282,13 +393,39 @@ static const Init g_inits[] = {
 #include "gen/inits.h"
 };
 char sa_cmdline[1024];
+static void game_main(void);
 int main(int argc, char **argv) {
+#if defined(__x86_64__)   /* the C heap below 2 GB: from this binary's end, never mmap, one arena for every thread */
+  mallopt(M_MMAP_MAX, 0);
+  mallopt(M_ARENA_MAX, 1);
+#endif
   const char *ln = getenv("WC3SA_LOG");
   g_log = fopen(ln ? ln : "wc3sa.log", "w");
   g_quiet = sa_env("WC3SA_QUIET");
   int k = snprintf(sa_cmdline, sizeof sa_cmdline, "WC3W.EXE");
   for (int i = 1; i < argc; i++) k += snprintf(sa_cmdline + k, sizeof sa_cmdline - k, " %s", argv[i]);
   install_signals();
+#if defined(__x86_64__)   /* the game's code on a stack below 2 GB (its locals' addresses go into 4-byte slots) */
+  void *probe = malloc(1 << 20);
+  if ((unsigned long)probe + (1 << 20) > 0x80000000ul) sa_fatal("the C heap is above 2 GB (%p)", probe);
+  free(probe);
+  unsigned long ssz = 16u << 20;
+  u8 *stk = sa_low_map(ssz);
+  sa_stack_lo = (unsigned long)stk; sa_stack_hi = (unsigned long)stk + ssz;
+  static ucontext_t main_uc, game_uc;
+  getcontext(&game_uc);
+  game_uc.uc_stack.ss_sp = stk;
+  game_uc.uc_stack.ss_size = ssz;
+  game_uc.uc_link = &main_uc;
+  makecontext(&game_uc, game_main, 0);
+  swapcontext(&main_uc, &game_uc);
+  return 0;
+#else
+  game_main();
+  return 0;
+#endif
+}
+static void game_main(void) {
   map_image();
   fill_imports();
   int nh = 0, ns = 0, nc = 0;
@@ -312,5 +449,4 @@ int main(int argc, char **argv) {
   const char *args = strchr(sa_cmdline, ' ');
   s32 r = ((s32(__stdcall *)(u32, u32, const char *, s32))0x00404cd0)(IMAGE_BASE, 0, args ? args + 1 : "", 10);
   ((void(__cdecl *)(s32))0x00490ef0)(r);   /* exit() */
-  return r;
 }

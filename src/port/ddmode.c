@@ -9,15 +9,15 @@
 #include "trace.h"
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
-#define P(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define P(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define B(a) GLOBAL(a, u8)
 
 #define HWND GLOBAL(0x004a5aac, u32)
-#define DD GLOBAL(0x004a3290, u8 *)
-#define PRIMARY GLOBAL(0x004a3294, u8 *)
-#define BACK GLOBAL(0x004a3298, u8 *)
-#define LORES GLOBAL(0x004a329c, u8 *)     /* the 320x240 surface */
-#define DDPAL GLOBAL(0x004a32a0, u8 *)
+#define DD GLOBAL(0x004a3290, u8 *P32)
+#define PRIMARY GLOBAL(0x004a3294, u8 *P32)
+#define BACK GLOBAL(0x004a3298, u8 *P32)
+#define LORES GLOBAL(0x004a329c, u8 *P32)     /* the 320x240 surface */
+#define DDPAL GLOBAL(0x004a32a0, u8 *P32)
 #define CAN_FLIP_HW B(0x004a32a4)
 #define CAN_BLT_HW B(0x004a32a8)
 #define PITCH GLOBAL(0x004a32ac, s32)
@@ -25,7 +25,7 @@
 #define OLD_X GLOBAL(0x004a32b4, s32)
 #define OLD_Y GLOBAL(0x004a32b8, s32)
 #define LEAVING B(0x004a32bc)
-#define LOGPAL_ENTRIES GLOBAL(0x0049f970, u8 *)
+#define LOGPAL_ENTRIES GLOBAL(0x0049f970, u8 *P32)
 
 typedef s32(__stdcall *GetWindowLongA_t)(u32, int);
 typedef s32(__stdcall *SetWindowLongA_t)(u32, int, s32);
@@ -34,17 +34,17 @@ typedef int(__stdcall *SetWindowPos_t)(u32, s32, int, int, int, int, u32);
 typedef int(__stdcall *ShowWindow_t)(u32, int);
 typedef int(__stdcall *InvalidateRect_t)(u32, void *, int);
 typedef int(__stdcall *GetWindowPlacement_t)(u32, void *);
-#define GetWindowLongA GLOBAL(0x004b5438, GetWindowLongA_t)
-#define SetWindowLongA GLOBAL(0x004b5454, SetWindowLongA_t)
-#define GetSystemMetrics GLOBAL(0x004b5430, GetSystemMetrics_t)
-#define SetWindowPos GLOBAL(0x004b542c, SetWindowPos_t)
-#define ShowWindow GLOBAL(0x004b5444, ShowWindow_t)
-#define InvalidateRect GLOBAL(0x004b5464, InvalidateRect_t)
-#define GetWindowPlacement GLOBAL(0x004b5450, GetWindowPlacement_t)
+#define GetWindowLongA NAT(GLOBAL(0x004b5438, GetWindowLongA_t P32))
+#define SetWindowLongA NAT(GLOBAL(0x004b5454, SetWindowLongA_t P32))
+#define GetSystemMetrics NAT(GLOBAL(0x004b5430, GetSystemMetrics_t P32))
+#define SetWindowPos NAT(GLOBAL(0x004b542c, SetWindowPos_t P32))
+#define ShowWindow NAT(GLOBAL(0x004b5444, ShowWindow_t P32))
+#define InvalidateRect NAT(GLOBAL(0x004b5464, InvalidateRect_t P32))
+#define GetWindowPlacement NAT(GLOBAL(0x004b5450, GetWindowPlacement_t P32))
 
 #define crt_printf ORIG(0x00491000, s32(__cdecl *)(const char *, ...))
 #define crt_strchr ORIG(0x00490dc0, char *(__cdecl *)(const char *, s32))
-#define DirectDrawCreate ORIG(0x0046d31e, u32(__stdcall *)(void *, u8 **, void *))
+#define DirectDrawCreate ORIG(0x0046d31e, u32(__stdcall *)(void *, u8 *P32 *, void *))
 #define File_Exists ORIG(0x00485190, s32(__cdecl *)(const char *))
 #define File_Open ORIG(0x00483a00, s32(__thiscall *)(u8 *, const char *, s32, s32, s32))
 #define File_Read ORIG(0x00483c50, s32(__thiscall *)(u8 *, void *, s32))
@@ -53,7 +53,7 @@ typedef int(__stdcall *GetWindowPlacement_t)(u32, void *);
 #define X_ClearBlt ORIG(0x00431390, u8(__cdecl *)(u8 *, u32))
 #define X_LoresSurface ORIG(0x004313d0, u8(__cdecl *)(void))
 
-#define VT(o, off) ((*(void ***)(o))[(off) / 4])
+#define VT(o, off) ((*(void *P32 *P32 *)(o))[(off) / 4])
 static u32 com_release(u8 *o) { return ((u32(__stdcall *)(u8 *))VT(o, 8))(o); }
 
 /* 00430ec0: out of fullscreen (once; 0) */
@@ -125,7 +125,7 @@ u8 __cdecl Video_SetFullscreen(u32 hwnd, s32 full) {
   if (full == 1 && X_SetMode(hwnd) && X_LoresSurface()) return 1;
   return X_Leave();
 }
-typedef u32(__stdcall *CreateSurface_t)(u8 *, void *, u8 **, void *);
+typedef u32(__stdcall *CreateSurface_t)(u8 *, void *, u8 *P32 *, void *);
 /* 00431220: 640x480x8, a primary with a back buffer (or alone), the palette */
 u8 __cdecl Video_SetModeCreatePrimary(u32 hwnd) {
   u8 caps[4], d[0x6c];
@@ -138,7 +138,7 @@ u8 __cdecl Video_SetModeCreatePrimary(u32 hwnd) {
     I32(d, 0x14) = 1;
     if (!((CreateSurface_t)VT(DD, 0x18))(DD, d, &PRIMARY, 0)) {
       I32(caps, 0) = 4;
-      r = ((u32(__stdcall *)(u8 *, void *, u8 **))VT(PRIMARY, 0x30))(PRIMARY, caps, &BACK);   /* GetAttachedSurface */
+      r = ((u32(__stdcall *)(u8 *, void *, u8 *P32 *))VT(PRIMARY, 0x30))(PRIMARY, caps, &BACK);   /* GetAttachedSurface */
     } else {
       I32(d, 0) = 0x6c;
       I32(d, 4) = 1;
@@ -146,7 +146,7 @@ u8 __cdecl Video_SetModeCreatePrimary(u32 hwnd) {
       r = ((CreateSurface_t)VT(DD, 0x18))(DD, d, &PRIMARY, 0);
     }
     if (!r) {
-      r = ((u32(__stdcall *)(u8 *, u32, u8 *, u8 **, void *))VT(DD, 0x14))(DD, 0x44, LOGPAL_ENTRIES, &DDPAL, 0);   /* CreatePalette */
+      r = ((u32(__stdcall *)(u8 *, u32, u8 *, u8 *P32 *, void *))VT(DD, 0x14))(DD, 0x44, LOGPAL_ENTRIES, &DDPAL, 0);   /* CreatePalette */
       if (!r) ((u32(__stdcall *)(u8 *, u8 *))VT(PRIMARY, 0x7c))(PRIMARY, DDPAL);   /* SetPalette */
       ((u32(__stdcall *)(u8 *, void *))VT(PRIMARY, 0x58))(PRIMARY, d);   /* GetSurfaceDesc */
       PITCH = d[4] & 8 ? I32(d, 0x10) : 0x280;
@@ -254,6 +254,7 @@ const Hook ddmode_hooks[] = {
   {0x00431a20, (void *)ConfigReader_NextToken, "ConfigReader_NextToken"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: every hook against the original on the same random state */
 static u32 g_dm_seed, g_dm_fold;
 static u32 g_dm_vdd[0x60 / 4], g_dm_vsurf[0x80 / 4 + 1], g_dm_vpal[8];
@@ -279,7 +280,7 @@ static s32 dm_b1(u32 ecx, const u32 *a) { dm_fold_n(ecx, a, 1); return (s32)(dm_
 static s32 dm_b2(u32 ecx, const u32 *a) { dm_fold_n(ecx, a, 2); return (s32)(dm_word() & ~0xffu) | (dm_rand() & 1); }
 static s32 dm_gsm(u32 ecx, const u32 *a) { dm_mix(a[0] + 17); return dm_r(0, 1300); }
 static s32 dm_place(u32 ecx, const u32 *a) { dm_mix(a[0] + 5 * *(u32 *)a[1]); I32(a[1], 0x1c) = (s32)dm_word(); I32(a[1], 0x20) = (s32)dm_word(); return dm_rand() & 1; }
-static s32 dm_create(u32 ecx, const u32 *a) { dm_fold_n(ecx, a, 3); s32 r = dm_err(); if (!(u8)r || dm_rand() & 1) *(u8 **)a[1] = g_dm_dd; return r; }
+static s32 dm_create(u32 ecx, const u32 *a) { dm_fold_n(ecx, a, 3); s32 r = dm_err(); if (!(u8)r || dm_rand() & 1) *(u8 *P32 *)a[1] = g_dm_dd; return r; }
 static s32 dm_caps(u32 ecx, const u32 *a) {
   dm_mix(dm_canon(a[1]) + *(u32 *)a[1] * 3 + *(u32 *)a[2] * 5);
   I32(a[1], 4) = (s32)(dm_word() ^ (dm_rand() & 0x200) ^ (dm_rand() & 1 ? 0x8000000 : 0));
@@ -292,11 +293,11 @@ static s32 dm_csurf(u32 ecx, const u32 *a) {
   if (I32(d, 4) & 6) dm_mix((u32)I32(d, 8) * 3 + (u32)I32(d, 0xc));
   dm_mix(dm_canon(a[2]) == 0x57ac0000u ? 1 : a[2]);
   s32 r = dm_err();
-  if (!r || dm_rand() & 1) *(u8 **)a[2] = g_dm_surf[dm_r(0, 2)];
+  if (!r || dm_rand() & 1) *(u8 *P32 *)a[2] = g_dm_surf[dm_r(0, 2)];
   return r;
 }
-static s32 dm_attached(u32 ecx, const u32 *a) { dm_mix(a[0] + 3 * *(u32 *)a[1] + 5 * a[2]); s32 r = dm_err(); if (!r || dm_rand() & 1) *(u8 **)a[2] = g_dm_surf[dm_r(0, 2)]; return r; }
-static s32 dm_cpal(u32 ecx, const u32 *a) { dm_mix(a[0] + 3 * a[1] + 5 * a[2] + 7 * a[3] + 11 * a[4]); s32 r = dm_err(); if (!r || dm_rand() & 1) *(u8 **)a[3] = g_dm_pal; return r; }
+static s32 dm_attached(u32 ecx, const u32 *a) { dm_mix(a[0] + 3 * *(u32 *)a[1] + 5 * a[2]); s32 r = dm_err(); if (!r || dm_rand() & 1) *(u8 *P32 *)a[2] = g_dm_surf[dm_r(0, 2)]; return r; }
+static s32 dm_cpal(u32 ecx, const u32 *a) { dm_mix(a[0] + 3 * a[1] + 5 * a[2] + 7 * a[3] + 11 * a[4]); s32 r = dm_err(); if (!r || dm_rand() & 1) *(u8 *P32 *)a[3] = g_dm_pal; return r; }
 static s32 dm_desc(u32 ecx, const u32 *a) { dm_mix(a[0] + 3 * I32(a[1], 0)); I32(a[1], 4) = (s32)(dm_word() ^ (dm_rand() & 8)); I32(a[1], 0x10) = dm_r(0, 2000); return dm_err(); }
 static s32 dm_blt(u32 ecx, const u32 *a) { dm_mix(a[0] + 3 * a[1] + 5 * a[2] + 7 * a[3] + 11 * a[4] + 13 * I32(a[5], 0) + 17 * I32(a[5], 0x50)); return dm_err(); }
 static s32 dm_strchr(u32 ecx, const u32 *a) { const char *s = (const char *)a[0]; dm_mix(dm_canon(a[0]) + a[1]); for (; *s; s++) if (*s == (char)a[1]) return (s32)s; return 0; }
@@ -339,15 +340,15 @@ static int t_ddmode(void) {
   };
   enum { ND = sizeof defs / sizeof defs[0], T0 = 10, M0 = T0 + DM_NI, NH = sizeof ddmode_hooks / sizeof ddmode_hooks[0] - 1 };
   static TraceDef wd[ND];
-  void **th = (void **)g_trace_thunks;
+  void **th = (void *P32 *)g_trace_thunks;
   g_dm_vdd[0x08 / 4] = (u32)th[M0]; g_dm_vdd[0x4c / 4] = (u32)th[M0 + 1]; g_dm_vdd[0x50 / 4] = (u32)th[M0 + 2];
   g_dm_vdd[0x2c / 4] = (u32)th[M0 + 3]; g_dm_vdd[0x54 / 4] = (u32)th[M0 + 4]; g_dm_vdd[0x18 / 4] = (u32)th[M0 + 5];
   g_dm_vdd[0x14 / 4] = (u32)th[M0 + 6];
   g_dm_vsurf[0x08 / 4] = (u32)th[M0]; g_dm_vsurf[0x30 / 4] = (u32)th[M0 + 7]; g_dm_vsurf[0x7c / 4] = (u32)th[M0 + 8];
   g_dm_vsurf[0x58 / 4] = (u32)th[M0 + 9]; g_dm_vsurf[0x14 / 4] = (u32)th[M0 + 10];
   g_dm_vpal[0x08 / 4] = (u32)th[M0]; g_dm_vpal[0x18 / 4] = (u32)th[M0 + 11];
-  *(u32 **)g_dm_dd = g_dm_vdd; *(u32 **)g_dm_pal = g_dm_vpal;
-  for (int k = 0; k < 3; k++) *(u32 **)g_dm_surf[k] = g_dm_vsurf;
+  *(u32 *P32 *)g_dm_dd = g_dm_vdd; *(u32 *P32 *)g_dm_pal = g_dm_vpal;
+  for (int k = 0; k < 3; k++) *(u32 *P32 *)g_dm_surf[k] = g_dm_vsurf;
   u8 keepb[DM_NB];
   u32 keepw[DM_NW];
   for (int i = 0; i < DM_NB; i++) keepb[i] = B(g_dm_b[i]);
@@ -414,3 +415,6 @@ static int t_ddmode(void) {
   return bad;
 }
 const Test ddmode_tests[] = {{"directdraw modes", t_ddmode}, {0}};
+#else
+const Test ddmode_tests[] = {{0}};
+#endif

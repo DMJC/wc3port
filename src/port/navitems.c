@@ -15,12 +15,12 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(o, off, T) ((T)((*(void ***)(o))[(off) / 4]))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(o, off, T) ((T)((*(void *P32 *P32 *)(o))[(off) / 4]))
 
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
-#define ObjectList_Next ORIG(0x00486a40, s32(__thiscall *)(u8 *, u8 **))
+#define ObjectList_Next ORIG(0x00486a40, s32(__thiscall *)(u8 *, u8 *P32 *))
 #define Vec3_MulMatrix ORIG(0x0046f683, void(__cdecl *)(s32 *, const void *))
 #define Int_MulDiv ORIG(0x0046eade, s32(__cdecl *)(s32, s32, s32))
 #define Int_MulDivTo ORIG(0x004290b0, s32 *(__cdecl *)(s32 *, const s32 *, const s32 *, const s32 *))
@@ -31,11 +31,11 @@
 #define RenderList_Add ORIG(0x0046fe80, void(__thiscall *)(u8 *, u8 *))
 #define Mission_GetPlayerShip ORIG(0x00450e20, u8 *(__cdecl *)(void))
 
-#define g_NavTarget GLOBAL(0x004a3f5c, u8 *)
-#define g_Mission GLOBAL(0x004a41ac, u8 *)
-#define g_RenderList GLOBAL(0x004a5a48, u8 *)
+#define g_NavTarget GLOBAL(0x004a3f5c, u8 *P32)
+#define g_Mission GLOBAL(0x004a41ac, u8 *P32)
+#define g_RenderList GLOBAL(0x004a5a48, u8 *P32)
 #define g_NavScale GLOBAL(0x004b0bb8, s32)
-#define g_NavView GLOBAL(0x004b17bc, u8 *)
+#define g_NavView GLOBAL(0x004b17bc, u8 *P32)
 #define g_ObjectList ((u8 *)0x004b2540)
 #define g_ViewW GLOBAL(0x004b354c, s16)
 #define g_ViewH GLOBAL(0x004b354e, s16)
@@ -141,7 +141,7 @@ static u8 *NavArea(s32 i, s32 cnt) {
 s32 __cdecl NavItems_Count(void) {
   s32 n = 0, cnt = I32(g_Mission, 0x43);
   for (s32 i = 0; i < cnt; i++) if (NavArea(i, cnt)) n++;
-  u8 *o = 0;
+  u8 *P32 o = 0;
   for (;;) {
     if (o && PTR(o, 0x10)) o = PTR(o, 0x10);
     else if (!ObjectList_Next(g_ObjectList, &o)) break;
@@ -166,7 +166,7 @@ void __fastcall NavItems_Create(u8 *its) {
   }
   PTR(PTR(its, 0), 0) = it;
   s32 k = 1;
-  u8 *o = 0;
+  u8 *P32 o = 0;
   for (;;) {
     if (o && PTR(o, 0x10)) o = PTR(o, 0x10);
     else if (!ObjectList_Next(g_ObjectList, &o)) break;
@@ -266,7 +266,7 @@ u8 *__thiscall NavItems_NextTarget(u8 *its, u8 *cur) {
   s32 i = 0;
   if (cur) {
     s32 n = I32(its, 4);
-    u8 **l = (u8 **)PTR(its, 0);
+    u8 *P32 *l = (u8 *P32 *)PTR(its, 0);
     for (s32 k = 0; k < n; k++)
       if (U8(l[k], 4) == 0x50 && PTR(l[k], 0x24) == cur) { i = k + 1; break; }
   }
@@ -403,6 +403,7 @@ const Hook navitems_hooks[] = {
   {0, 0, 0}
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: items over random ships and areas, with stubs that fold
    their arguments; new is a bump allocator that sometimes fails */
 static u8 g_ni_ar[0x1500];
@@ -431,7 +432,7 @@ static s32 ni_new(u32 ecx, const u32 *a) {
 static s32 ni_del(u32 ecx, const u32 *a) { ni_fold(a[0]); return 0; }
 static s32 ni_next(u32 ecx, const u32 *a) {
   if (g_ni_nx++ >= 5 || !nis(0, 5)) return 0;
-  *(u8 **)a[0] = IB(NI_POOL) + 0xe0 * nis(0, 4);
+  *(u8 *P32 *)a[0] = IB(NI_POOL) + 0xe0 * nis(0, 4);
   return 1;
 }
 static s32 ni_valid(u32 ecx, const u32 *a) { return I32(ecx, 0xd8); }
@@ -570,3 +571,6 @@ static int t_navitems(void) {
   return bad;
 }
 const Test navitems_tests[] = {{"nav items", t_navitems}, {0}};
+#else
+const Test navitems_tests[] = {{0}};
+#endif

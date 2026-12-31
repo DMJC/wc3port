@@ -17,10 +17,10 @@
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U32(p, o) (*(u32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define VU8(p, o) (*(volatile u8 *)((u8 *)(p) + (o)))
-#define VT(o, off, T) ((T)(*(void ***)(o))[(off) / 4])
-#define COM(o, off, T) ((T)(*(void ***)(o))[(off) / 4])
+#define VT(o, off, T) ((T)(*(void *P32 *P32 *)(o))[(off) / 4])
+#define COM(o, off, T) ((T)(*(void *P32 *P32 *)(o))[(off) / 4])
 #define DSound_GetDevice ORIG(0x0041e0e0, u8 *(__cdecl *)(void))
 #define DSound_GetPrimaryBuffer ORIG(0x0041e0f0, u8 *(__cdecl *)(void))
 #define FatalError ORIG(0x004702b0, void(__cdecl *)(const char *, ...))
@@ -32,16 +32,16 @@
 #define File_dtor ORIG(0x00484090, void(__fastcall *)(u8 *))
 #define File_OpenWin32 ORIG(0x00485200, s32(__cdecl *)(const char *, s32, u32 *, u32))
 #define Path_Build ORIG(0x00489980, void(__thiscall *)(char *, const char *, const char *, const char *))
-#define k_Sleep (*(void(__stdcall **)(u32))0x004b5310)
-#define k_CloseHandle (*(s32(__stdcall **)(u32))0x004b5314)
-#define k_CreateThread (*(u32(__stdcall **)(u32, u32, void *, void *, u32, u32 *))0x004b5320)
-#define XL_WavePlayer_init (*(s32(__thiscall **)(u8 *, u8 *, u8 *, u8 *, u32))0x004b54b8)
-#define XL_WavePlayer_dtor (*(void(__thiscall **)(u8 *))0x004b54bc)
-#define XL_WavePlayer_ctor (*(void(__thiscall **)(u8 *))0x004b54e8)
-#define XL_WavePlayer_play (*(s32(__thiscall **)(u8 *, s32))0x004b54f0)
-#define XL_new (*(u8 *(__cdecl **)(u32))0x004b54f8)
-#define XL_WavePlayer_delete (*(void(__cdecl **)(void *))0x004b54fc)
-#define XL_WaveStream_ctor (*(u8 *(__thiscall **)(u8 *))0x004b5504)
+#define k_Sleep NAT(*(void(__stdcall *P32 *)(u32))0x004b5310)
+#define k_CloseHandle NAT(*(s32(__stdcall *P32 *)(u32))0x004b5314)
+#define k_CreateThread NAT(*(u32(__stdcall *P32 *)(u32, u32, void *, void *, u32, u32 *))0x004b5320)
+#define XL_WavePlayer_init NAT(*(s32(__thiscall *P32 *)(u8 *, u8 *, u8 *, u8 *, u32))0x004b54b8)
+#define XL_WavePlayer_dtor NAT(*(void(__thiscall *P32 *)(u8 *))0x004b54bc)
+#define XL_WavePlayer_ctor NAT(*(void(__thiscall *P32 *)(u8 *))0x004b54e8)
+#define XL_WavePlayer_play NAT(*(s32(__thiscall *P32 *)(u8 *, s32))0x004b54f0)
+#define XL_new NAT(*(u8 *(__cdecl *P32 *)(u32))0x004b54f8)
+#define XL_WavePlayer_delete NAT(*(void(__cdecl *P32 *)(void *))0x004b54fc)
+#define XL_WaveStream_ctor NAT(*(u8 *(__thiscall *P32 *)(u8 *))0x004b5504)
 /* same-file callees by address, so the test can stub them */
 #define X_FreeStream ORIG(0x00444b10, void(__fastcall *)(u8 *))
 #define X_SlotClose ORIG(0x00444b70, void(__fastcall *)(u8 *))
@@ -282,6 +282,7 @@ const Hook musicbank_hooks[] = {
   {0x00444fa0, (void *)MusicPlayer_DeletingDtor, "MusicPlayer_DeletingDtor"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: a bank, streams (vtables of thunks), a player and an IFF
    file in an arena; the imports swapped for thunks. Sleep advances the
    bank's flags so the waits end (and gives the thread its requests). */
@@ -393,7 +394,7 @@ static int t_musicbank(void) {
       trace_begin(wd, ND);
       PTR(UB(U_SVT), 0) = (u8 *)g_trace_thunks[UT_SDEL]; PTR(UB(U_SVT), 8) = (u8 *)g_trace_thunks[UT_SOPEN];
       PTR(UB(U_SVT), 0x20) = (u8 *)g_trace_thunks[UT_SREW]; PTR(UB(U_BVT), 0x3c) = (u8 *)g_trace_thunks[UT_BVOL];
-      for (int k = 0; k < NI; k++) *(void **)iat[k] = g_trace_thunks[iatd[k]];
+      for (int k = 0; k < NI; k++) *(void *P32 *)iat[k] = g_trace_thunks[iatd[k]];
       switch (x) {
         case 0x004448f0: ret[s] = (u32)((s32(__fastcall *)(u8 *))fn)(f); break;
         case 0x00444970: ret[s] = (u32)((s32(__thiscall *)(u8 *, s32))fn)(p, n); break;
@@ -423,3 +424,6 @@ static int t_musicbank(void) {
   return bad;
 }
 const Test musicbank_tests[] = {{"music bank", t_musicbank}, {0}};
+#else
+const Test musicbank_tests[] = {{0}};
+#endif

@@ -6,7 +6,7 @@
 #include "trace.h"
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
-#define P(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define P(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 
 #define SRC_GL ((const char *)0x004a566c)
 
@@ -23,22 +23,22 @@
 #define Gump_Create ORIG(0x0040aeb0, u8 *(__thiscall *)(u8 *, u8 *, u8 *, s32, s32, u8 *))
 #define Angle_Atan2Raw ORIG(0x0046fb40, s32 *(__cdecl *)(s32 *, s32 *, s32 *))
 #define X_NodeDtor ORIG(0x00468870, u32(__fastcall *)(u8 *))
-#define X_Append ORIG(0x00468920, u8 *(__thiscall *)(u8 **, u8 *))
-#define X_FindById ORIG(0x004689b0, u8 *(__thiscall *)(u8 **, s32))
+#define X_Append ORIG(0x00468920, u8 *(__thiscall *)(u8 *P32 *, u8 *))
+#define X_FindById ORIG(0x004689b0, u8 *(__thiscall *)(u8 *P32 *, s32))
 
 static void iff_skip(u8 *f) { I32(f, 0x60) = ((I32(f, 0x90) + 1) & ~1) + I32(f, 0x94) + 8; }
 
 /* 00468870: the node's gump destroyed */
 u32 __fastcall GumpNode_dtor(u8 *n) {
   u8 *g = P(n, 8);
-  if (g) return ((u32(__thiscall *)(u8 *, u32))(*(void ***)g)[0])(g, 1);
+  if (g) return ((u32(__thiscall *)(u8 *, u32))(*(void *P32 *P32 *)g)[0])(g, 1);
   return FatalError((const char *)0x004a5628, SRC_GL, 0x33);
 }
 /* 004688a0 */
-u8 **__fastcall GumpNodeList_ctor(u8 **l) { *l = 0; return l; }
+u8 *P32 *__fastcall GumpNodeList_ctor(u8 *P32 *l) { *l = 0; return l; }
 /* 004688c0: every node and its gump (from the head on, each node freed
    when the walk has passed it) */
-void __fastcall GumpNodeList_Free(u8 **l) {
+void __fastcall GumpNodeList_Free(u8 *P32 *l) {
   if (!*l) return;
   while (P(*l, 0)) {
     u8 *n = P(*l, 0);
@@ -51,7 +51,7 @@ void __fastcall GumpNodeList_Free(u8 **l) {
   *l = 0;
 }
 /* 00468920 */
-u8 *__thiscall GumpNodeList_Append(u8 **l, u8 *g) {
+u8 *__thiscall GumpNodeList_Append(u8 *P32 *l, u8 *g) {
   if (!g) {
     FatalError((const char *)0x004a5690, SRC_GL, 0x78);
     return 0;   /* (the original returns an unset local) */
@@ -75,14 +75,14 @@ u8 *__thiscall GumpNodeList_Append(u8 **l, u8 *g) {
   return n;
 }
 /* 004689b0: the gump with that id in any of the trees */
-u8 *__thiscall GumpNodeList_FindById(u8 **l, s32 id) {
+u8 *__thiscall GumpNodeList_FindById(u8 *P32 *l, s32 id) {
   u8 *r = 0;
   for (u8 *n = *l; n && !r; n = P(n, 0)) r = Gump_FindById(P(n, 8), id);
   return r;
 }
 /* 004689e0: one GUMP form (f; f2 the resource file) made into a gump,
    under its BKGD gump or under parent; one with neither starts a tree */
-u8 *__thiscall Gump_Load(u8 **l, u8 *f, u8 *f2, u8 *parent) {
+u8 *__thiscall Gump_Load(u8 *P32 *l, u8 *f, u8 *f2, u8 *parent) {
   if (!FindForm(f, 0x504d5547, 1)) return 0;
   s32 id = 0, type = 0;   /* (left unset by the original when the chunk is missing) */
   if (FindChunk(f, 0x5f44495f, 0)) { id = File_ReadLong(f); iff_skip(f); }
@@ -198,6 +198,7 @@ const Hook gumpload_hooks[] = {
   {0x0040aeb0, (void *)Gump_CreateKind, "Gump_Create"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: every hook against the original on the same random state */
 static u32 g_gl_seed, g_gl_fold;
 static int g_gl_np;
@@ -268,7 +269,7 @@ static int t_gumpload(void) {
     for (int s = 0; s < 2; s++) {
       g_gl_seed = seed; g_gl_fold = 0; g_gl_np = 0;
       for (int i = 0; i < 0xa0; i += 4) { *(u32 *)(g_gl_f + i) = gl_word(); *(u32 *)(g_gl_f2 + i) = gl_word(); }
-      for (int k = 0; k < 4; k++) { *(u32 **)g_gl_gumps[k] = g_gl_vt; *(u32 *)(g_gl_gumps[k] + 4) = gl_word(); }
+      for (int k = 0; k < 4; k++) { *(u32 *P32 *)g_gl_gumps[k] = g_gl_vt; *(u32 *)(g_gl_gumps[k] + 4) = gl_word(); }
       for (int k = 0; k < 4; k++) for (int i = 0; i < 0x10; i += 4) *(u32 *)(g_gl_pool[k] + i) = gl_word();
       /* a chain of 0..6 nodes */
       int nn = gl_r(0, 6);
@@ -288,10 +289,10 @@ static int t_gumpload(void) {
       u32 r = 0;
       switch (x) {
         case 0x00468870: r = ((u32(__fastcall *)(u8 *))fn)(g_gl_nodes[gl_r(0, 5)]); break;
-        case 0x004688a0: case 0x004688c0: r = ((u32(__fastcall *)(u8 **))fn)(&g_gl_list); break;
-        case 0x00468920: r = ((u32(__thiscall *)(u8 **, u8 *))fn)(&g_gl_list, ga); if (!ga) r = 0; break;
-        case 0x004689b0: r = ((u32(__thiscall *)(u8 **, s32))fn)(&g_gl_list, a0); break;
-        case 0x004689e0: r = ((u32(__thiscall *)(u8 **, u8 *, u8 *, u8 *))fn)(&g_gl_list, g_gl_f, g_gl_f2, par); break;
+        case 0x004688a0: case 0x004688c0: r = ((u32(__fastcall *)(u8 *P32 *))fn)(&g_gl_list); break;
+        case 0x00468920: r = ((u32(__thiscall *)(u8 *P32 *, u8 *))fn)(&g_gl_list, ga); if (!ga) r = 0; break;
+        case 0x004689b0: r = ((u32(__thiscall *)(u8 *P32 *, s32))fn)(&g_gl_list, a0); break;
+        case 0x004689e0: r = ((u32(__thiscall *)(u8 *P32 *, u8 *, u8 *, u8 *))fn)(&g_gl_list, g_gl_f, g_gl_f2, par); break;
         case 0x0040aeb0: { static const s32 tys[] = {-1, 12, 499, 518, 1000}; s32 ty = gl_rand() & 7 ? g_gump_kinds[gl_rand() % 30].type : tys[gl_rand() % 5];
           r = ((u32(__thiscall *)(u8 *, u8 *, u8 *, s32, s32, u8 *))fn)((u8 *)&g_gl_list, g_gl_f, g_gl_f2, ty, a0, par); break; }
         case 0x00468be0: r = ((u32(__cdecl *)(s32 *, s32 *, s32 *))fn)(&g_gl_v[0], &g_gl_v[1], &g_gl_v[2]); break;
@@ -308,3 +309,6 @@ static int t_gumpload(void) {
   return bad;
 }
 const Test gumpload_tests[] = {{"gump load", t_gumpload}, {0}};
+#else
+const Test gumpload_tests[] = {{0}};
+#endif

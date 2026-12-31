@@ -16,8 +16,8 @@
 #define I16(p, o) (*(s16 *)((u8 *)(p) + (o)))
 #define U16(p, o) (*(u16 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(o, off, T) ((T)((*(void ***)(o))[(off) / 4]))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(o, off, T) ((T)((*(void *P32 *P32 *)(o))[(off) / 4]))
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
 #define crt_strncpy ORIG(0x00490b20, char *(__cdecl *)(char *, const char *, u32))
@@ -64,17 +64,17 @@
 #define Debug_DrawFrameStats ORIG(0x00420ae0, void(__cdecl *)(void))
 #define g_View ((u8 *)0x004b3548)
 #define g_Objects ((u8 *)0x004b2540)
-#define g_RenderList GLOBAL(0x004a5a48, u8 *)
-#define g_Screen GLOBAL(0x0049f97c, u8 *)
-#define g_DrawTarget GLOBAL(0x0049f980, u8 *)       /* +0 surface, +4 last column, +8 last row */
+#define g_RenderList GLOBAL(0x004a5a48, u8 *P32)
+#define g_Screen GLOBAL(0x0049f97c, u8 *P32)
+#define g_DrawTarget GLOBAL(0x0049f980, u8 *P32)       /* +0 surface, +4 last column, +8 last row */
 typedef void(__cdecl *PresentFn)(u8 *, s32, s32, s32, s32);
-#define g_Present GLOBAL(0x0049f9bc, PresentFn)
+#define g_Present NAT(GLOBAL(0x0049f9bc, PresentFn P32))
 typedef void(__cdecl *VoidFn)(void);
-#define g_VideoHook GLOBAL(0x0049f9b8, VoidFn)
+#define g_VideoHook NAT(GLOBAL(0x0049f9b8, VoidFn P32))
 #define g_BackColour GLOBAL(0x004a26f8, u8)
 #define g_OverlayOn GLOBAL(0x0049f990, u8)
-#define g_Overlay GLOBAL(0x004a3298, u8 *)
-#define g_HalfSurface GLOBAL(0x004a329c, u8 *)
+#define g_Overlay GLOBAL(0x004a3298, u8 *P32)
+#define g_HalfSurface GLOBAL(0x004a329c, u8 *P32)
 #define g_HalfShift GLOBAL(0x0049f6f8, u8)         /* half-resolution rendering: the shift */
 #define g_OverlayFlag GLOBAL(0x0049f98c, u8)
 #define g_ScreenWidth GLOBAL(0x004a32ac, s32)
@@ -374,14 +374,14 @@ u16 __fastcall CockpitCamera_GetViewId(u8 *c) { (void)c; return GLOBAL(0x004a2d2
 #define Vec3_Length ORIG(0x0046d4c0, s32 *(__thiscall *)(const s32 *, s32 *))
 #define Vec3_Pitch ORIG(0x0046d7c0, s32 *(__thiscall *)(const s32 *, s32 *))
 #define Vec3_Heading ORIG(0x0046d8a0, s32 *(__thiscall *)(const s32 *, s32 *))
-#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 **))
+#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 *P32 *))
 #define RotateCamera_Init_ ORIG(0x004260e0, void(__thiscall *)(u8 *, const u8 *))
 #define RotateCamera_SetTarget_ ORIG(0x00426130, void(__thiscall *)(u8 *, u8 *, s32, s32))
 #define RotateCamera_Frame_ ORIG(0x004262a0, void(__thiscall *)(u8 *, u8 *, const s32 *))
 #define Name8_Copy_ ORIG(0x00426850, char *(__thiscall *)(char *, const char *))
 #define KEY(sc) GLOBAL(0x004b2180 + (sc), u8)
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
-#define g_Terrain GLOBAL(0x004a2708, u8 *)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
+#define g_Terrain GLOBAL(0x004a2708, u8 *P32)
 #define g_FreeCam GLOBAL(0x0049f6ec, u8)
 u8 *__thiscall RotateCamera_ctor(u8 *c, const u8 *rec) {                                         /* 00426060 */
   object_camera_base(c);
@@ -455,7 +455,7 @@ u8 __fastcall RotateCamera_Activate(u8 *c) {
   VT(c, 0x24, void(__thiscall *)(u8 *, s32))(c, GLOBAL(0x004a09d8, s32));
   if (!PTR(c, 0xc8)) {
     for (;;) {
-      u8 *cur = PTR(c, 0xc8), *tmp = cur, *n;
+      u8 *cur = PTR(c, 0xc8), *P32 tmp = cur, *n;
       if (cur && PTR(cur, 0x10)) n = PTR(cur, 0x10);
       else n = ObjectList_Next(g_Objects, &tmp);
       ObjRef_Set(c + 0xc8, n);
@@ -504,7 +504,7 @@ u8 __fastcall RotateCamera_Update(u8 *c) {
   if (U8(c, 0xe9)) U8(c, 0xe9) = 0;
   else if (GLOBAL(0x004a9b80, s32) == 0x40) {
     for (;;) {
-      u8 *tmp = o;
+      u8 *P32 tmp = o;
       if (o && PTR(o, 0x10)) o = PTR(o, 0x10);
       else o = ObjectList_Next(g_Objects, &tmp);
       if (!o) continue;
@@ -594,7 +594,7 @@ static int trackable(u8 *o) {
          U32(o, 0xd0) != NO_TRACK && !U8(o, 0xc5);
 }
 static u8 *next_object(u8 *o) {
-  u8 *tmp = o;
+  u8 *P32 tmp = o;
   if (o && PTR(o, 0x10)) return PTR(o, 0x10);
   return ObjectList_Next(g_Objects, &tmp);
 }
@@ -1167,6 +1167,7 @@ const Hook camviews_hooks[] = {
   {0x0045a400, (void *)CameraManager_DeletingDtor2, "FUN_0045a400"}, {0x0045a460, (void *)CameraManager_ActivateCurrent, "CameraManager_ActivateCurrent"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test: both sides on the same objects (restored between runs),
    every callee traced */
 #include "trace.h"
@@ -1215,7 +1216,7 @@ static int cv_idx(u32 o) { for (int i = 0; i < 4; i++) if (o == (u32)g_cv_objs[i
 static s32 cv_alive(u32 ecx, const u32 *a) { return g_cv_alive[cv_idx(ecx)] ? (s32)g_cv_otype : 0; }   /* the type, or none */
 static s32 cv_cls(u32 ecx, const u32 *a) { return g_cv_cls[cv_idx(ecx)]; }
 static s32 cv_next(u32 ecx, const u32 *a) {   /* the object list in array order (the bucket links are not followed here) */
-  u8 *cur = *(u8 **)a[0];
+  u8 *cur = *(u8 *P32 *)a[0];
   if (!cur) return (s32)g_cv_objs[0];
   int i = cv_idx((u32)cur);
   return i < 3 ? (s32)g_cv_objs[i + 1] : 0;
@@ -1443,3 +1444,6 @@ static int t_camviews(void) {
   return bad;
 }
 const Test camviews_tests[] = {{"camera views", t_camviews}, {0}};
+#else
+const Test camviews_tests[] = {{0}};
+#endif

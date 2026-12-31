@@ -16,9 +16,9 @@
 #define Mouse_SetRangeX ORIG(0x00483330, void(__cdecl *)(s32, s32))
 #define Mouse_SetRangeY ORIG(0x00483340, void(__cdecl *)(s32, s32))
 #define printf_ ORIG(0x00491000, s32(__cdecl *)(const char *, ...))
-#define Gameflow_Step40f780 ORIG(0x0040f780, void(__stdcall *)(s32, s32))
-#define k_joyGetDevCaps (*(u32(__stdcall **)(u32, void *, u32))0x004b54a4)
-#define k_joyGetPosEx (*(u32(__stdcall **)(u32, u32 *))0x004b54a8)
+#define Gameflow_Step40f780 ORIG(0x0040f780, void(__stdcall *)(THIS_(void *) s32, s32))
+#define k_joyGetDevCaps NAT(*(u32(__stdcall *P32 *)(u32, void *, u32))0x004b54a4)
+#define k_joyGetPosEx NAT(*(u32(__stdcall *P32 *)(u32, u32 *))0x004b54a8)
 #define X_PollKeyboard ORIG(0x004082d0, void(__cdecl *)(void))
 #define X_JoyPollThunk ORIG(0x004083b0, void(__cdecl *)(void))
 #define X_PollMouse ORIG(0x004083c0, void(__cdecl *)(void))
@@ -80,7 +80,7 @@ void __cdecl Input_Init(void) {
 /* 0040f740: a pending gameflow step run, the devices polled; 0 when a
    quit was asked for (and the request taken) */
 u8 __cdecl Input_PollFrame(void) {
-  if (!B(0x004a09e0) && G(0x004a09dc) != G(0x004a09d8)) Gameflow_Step40f780(G(0x004a09dc), 1);
+  if (!B(0x004a09e0) && G(0x004a09dc) != G(0x004a09d8)) Gameflow_Step40f780(THISARG_(0) G(0x004a09dc), 1);
   X_PollDevices();
   if (B(0x004b17c0)) { B(0x004b17c0) = 0; return 0; }
   return 1;
@@ -88,7 +88,7 @@ u8 __cdecl Input_PollFrame(void) {
 
 /* 00481b30: a queued event (type, button or key, x, y, modifiers byte,
    flags) as the dispatcher's current event */
-void __stdcall Input_TranslateQueued(const s32 *e) {
+void __stdcall Input_TranslateQueued(THIS_(void *this_unused) const s32 *e) {
   switch (e[0]) {
     case 1:
       G(0x004b1ef4) = 1;
@@ -116,7 +116,7 @@ common:
    nothing came from the joystick */
 #define PX G(0x004b1eec)
 #define PY G(0x004b1ef0)
-u8 __stdcall Input_PollPointer(s32 unused) {
+u8 __stdcall Input_PollPointer(THIS_(void *this_unused) s32 unused) {
   (void)unused;
   s32 dx = G(0x004b24d0), dy = G(0x004b2330);
   u32 b1 = B(0x004b2334) & 1, b2 = (B(0x004b2334) & 2) >> 1;
@@ -142,8 +142,8 @@ u8 __stdcall Input_PollPointer(s32 unused) {
     if (G(0x004a5ae4) < PX) PX = G(0x004a5ae4);
     if (G(0x004a5af0) > PY) PY = G(0x004a5af0);
     if (G(0x004a5ae8) < PY) PY = G(0x004a5ae8);
-    u8 *o = GLOBAL(0x004b19a4, u8 *);
-    ((void(__thiscall *)(u8 *, s32, u32, s32, s32))(*(void ***)o)[0x14 / 4])(o, 0, cx, PX, PY);
+    u8 *o = GLOBAL(0x004b19a4, u8 *P32);
+    ((void(__thiscall *)(u8 *, s32, u32, s32, s32))(*(void *P32 *P32 *)o)[0x14 / 4])(o, 0, cx, PX, PY);
     Mouse_SetPos(PX, PY);
     G(0x004a7b74) = PX; G(0x004a7b78) = PY;
   }
@@ -257,6 +257,7 @@ const Hook inputpoll_hooks[] = {
   {0x00482df0, (void *)Joystick_UpdateAxes, "Joystick_UpdateAxes"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: the globals randomised (and saved, by range), winmm's two
    imports and the device calls stubbed */
 static const u32 g_ip_rng[][2] = {{0x4a9b78, 0x4a9b9c}, {0x4a7e28, 0x4a7e58}, {0x49fe60, 0x49fe64}, {0x4a09d8, 0x4a09e4}, {0x4b17c0, 0x4b17c4},
@@ -333,8 +334,8 @@ static int t_inputpoll(void) {
       for (int k = 0; k < ND; k++) { wd[k] = defs[k]; if (wd[k].addr == x) wd[k].addr = 0; }
       void *fn = s ? hk->fn : (void *)x;
       trace_begin(wd, ND);
-      *(void **)0x004b54a4 = g_trace_thunks[ND - 3]; *(void **)0x004b54a8 = g_trace_thunks[ND - 2];
-      *(void **)g_ip_obj = g_ip_vt; *(void **)(g_ip_vt + 0x14) = g_trace_thunks[ND - 1];
+      *(void *P32 *)0x004b54a4 = g_trace_thunks[ND - 3]; *(void *P32 *)0x004b54a8 = g_trace_thunks[ND - 2];
+      *(void *P32 *)g_ip_obj = g_ip_vt; *(void *P32 *)(g_ip_vt + 0x14) = g_trace_thunks[ND - 1];
       switch (x) {
         case 0x0040f740: case 0x00482a70: ret[s] = ((u8(__cdecl *)(void))fn)(); break;
         case 0x00481b30: ((void(__stdcall *)(const s32 *))fn)(ev); break;
@@ -358,3 +359,6 @@ static int t_inputpoll(void) {
   return bad;
 }
 const Test inputpoll_tests[] = {{"input poll", t_inputpoll}, {0}};
+#else
+const Test inputpoll_tests[] = {{0}};
+#endif

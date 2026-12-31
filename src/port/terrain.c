@@ -19,7 +19,7 @@
 #define U16(p, o) (*(u16 *)((u8 *)(p) + (o)))
 #define S16(p, o) (*(s16 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 
 #define VIEW_W GLOBAL(0x004b354c, s16)
 #define VIEW_H GLOBAL(0x004b354e, s16)
@@ -32,7 +32,7 @@
 #define VIEW_NEAR GLOBAL(0x004b3548, s32)
 #define VIEW_FOV GLOBAL(0x004b3590, s32)
 #define g_FlatTerrain GLOBAL(0x004a4944, u8)   /* heights read as 0 */
-#define g_RenderList GLOBAL(0x004a5a48, u8 *)
+#define g_RenderList GLOBAL(0x004a5a48, u8 *P32)
 #define g_FacesDrawn GLOBAL(0x004a7f90, s32)
 #define g_SortDepth GLOBAL(0x004a7f9c, s32)
 
@@ -208,7 +208,7 @@ void __fastcall TerrainView_Draw(u8 *tv) {
   st[2] -= pos[2];
   ORIG(0x0046f683, s32 *(__cdecl *)(s32 *, const s32 *))(st, M);
   u8 *v = PTR(tv, 0x28);
-  u8 **hp = (u8 **)PTR(tv, 0x20);
+  u8 *P32 *hp = (u8 *P32 *)PTR(tv, 0x20);
   for (s32 r = 0; I32(tv, 0x14) > r; r++) {
     s32 cur[3] = {st[0], st[1], st[2]};
     for (s32 i = 0; I32(tv, 0x14) > i; i++, v += 0x20, hp++) {
@@ -264,7 +264,7 @@ void __fastcall TerrainView_Draw(u8 *tv) {
     if (!vis || all || any == 2) continue;
     s32 cr = (I32(a, 4) - I32(b, 4)) * (I32(d, 0) - I32(b, 0)) + (I32(d, 4) - I32(b, 4)) * (I32(b, 0) - I32(a, 0));
     if (cr < 0 && !U8(t, 0x27)) continue;
-    u8 *f = ((u8 *(__thiscall *)(u8 *))(*(void ***)t)[0x18 / 4])(t);
+    u8 *f = ((u8 *(__thiscall *)(u8 *))(*(void *P32 *P32 *)t)[0x18 / 4])(t);
     if (any != 1 || !I32(f, 0xa4)) ORIG(0x0046fe80, void(__thiscall *)(u8 *, u8 *))(g_RenderList, f);
     g_FacesDrawn++;
   }
@@ -277,7 +277,7 @@ void __fastcall TerrainView_Draw(u8 *tv) {
 #define Mem_Alloc(n) ORIG(0x00480b0b, u8 *(__cdecl *)(u32))(n)
 #define Mem_Free(p) ORIG(0x00480c92, void(__cdecl *)(void *))(p)
 #define g_TerrainStamp GLOBAL(0x004a4cd8, s32)
-#define g_DebugSurface GLOBAL(0x0049f97c, u8 *)
+#define g_DebugSurface GLOBAL(0x0049f97c, u8 *P32)
 #define DrawLine ORIG(0x00470bd9, s32(__cdecl *)(u8 *, s32, s32, s32, s32, s32, u32))
 
 /* 00425610 */
@@ -386,8 +386,8 @@ u32 __thiscall TerrainBlock_SampleHeight(u8 *blk, const s32 *xy) {
 s32 __thiscall TerrainBlock_FillHeightPtrs(u8 *blk, u8 *tv, const s32 *xy) {
   s32 st = I32(blk, 0xc0), x = xy[0], y = xy[1];
   s32 xo = x % st, yo = y % st;
-  u8 **cp = (u8 **)PTR(blk, 0xc) + ((y / st) * I32(blk, 0x10) + x / st);
-  u8 **hp = (u8 **)PTR(tv, 0x20);
+  u8 *P32 *cp = (u8 *P32 *)PTR(blk, 0xc) + ((y / st) * I32(blk, 0x10) + x / st);
+  u8 *P32 *hp = (u8 *P32 *)PTR(tv, 0x20);
   s32 cnt = 1;
   u8 *rowp = PTR(*cp, 8) + (yo * st + xo) * 6;
   s32 sum = I32(*cp, 0x18);
@@ -399,7 +399,7 @@ s32 __thiscall TerrainBlock_FillHeightPtrs(u8 *blk, u8 *tv, const s32 *xy) {
       sum += I32(*cp, 0x18);
       rowp = PTR(*cp, 8) + xo * 6;
     }
-    s32 cx = xo; u8 **cq = cp; u8 *p = rowp;
+    s32 cx = xo; u8 *P32 *cq = cp; u8 *p = rowp;
     for (s32 i = 0; I32(tv, 0x14) > i; i++) {
       if (cx >= I32(blk, 0xc0)) {
         cq++;
@@ -442,18 +442,18 @@ void __fastcall TerrainView_UpdateCells(u8 *tv) {
   s32 stamp = g_TerrainStamp, half = I32(blk, 0xc4) >> 1;
   s32 xy[2] = {ox + half, half - oy};
   if (I32(tv, 0x68) == xy[0] && I32(tv, 0x6c) == xy[1]) {
-    u8 **row = (u8 **)PTR(blk, 0xc) + (I32(tv, 0x50) * I32(tv, 0x5c) + I32(tv, 0x58));
+    u8 *P32 *row = (u8 *P32 *)PTR(blk, 0xc) + (I32(tv, 0x50) * I32(tv, 0x5c) + I32(tv, 0x58));
     for (s32 y = I32(tv, 0x5c); I32(tv, 0x64) >= y; y++, row += I32(tv, 0x50)) {
-      u8 **p = row;
+      u8 *P32 *p = row;
       for (s32 x = I32(tv, 0x58); I32(tv, 0x60) >= x; x++, p++) if (*p) I32(*p, 4) = stamp;
     }
     return;
   }
   s32 st = I32(tv, 0x54);
   s32 x0 = xy[0] / st, y0 = xy[1] / st, x1 = (xy[0] + g1) / st, y1 = (xy[1] + g1) / st;
-  u8 **row = (u8 **)PTR(blk, 0xc) + (I32(tv, 0x50) * y0 + x0);
+  u8 *P32 *row = (u8 *P32 *)PTR(blk, 0xc) + (I32(tv, 0x50) * y0 + x0);
   for (s32 y = y0; y <= y1; y++, row += I32(tv, 0x50)) {
-    u8 **p = row;
+    u8 *P32 *p = row;
     for (s32 x = x0; x <= x1; x++, p++) {
       if (*p) { I32(*p, 4) = stamp; continue; }
       u8 *c = op_new(0x1c);
@@ -463,7 +463,7 @@ void __fastcall TerrainView_UpdateCells(u8 *tv) {
         ORIG(0x00426ba0, void(__thiscall *)(u8 *, u8 *, s32, s32))(c, PTR(tv, 0x4c) + 0x18, idx, stamp);
         *p = c;
       } else *p = 0;
-      ORIG(0x0041f0f0, void(__thiscall *)(void *, u8 **))((void *)0x004ab108, p);
+      ORIG(0x0041f0f0, void(__thiscall *)(void *, u8 *P32 *))((void *)0x004ab108, p);
     }
   }
   I32(tv, 0x58) = x0; I32(tv, 0x5c) = y0; I32(tv, 0x60) = x1; I32(tv, 0x64) = y1;
@@ -472,9 +472,9 @@ void __fastcall TerrainView_UpdateCells(u8 *tv) {
 }
 /* 004241c0: the loaded cells and the view square on the debug surface */
 void __fastcall TerrainView_DrawDebugMap(u8 *tv) {
-  u8 **row = (u8 **)PTR(PTR(tv, 0x4c), 0xc) + (I32(tv, 0x50) * I32(tv, 0x5c) + I32(tv, 0x58));
+  u8 *P32 *row = (u8 *P32 *)PTR(PTR(tv, 0x4c), 0xc) + (I32(tv, 0x50) * I32(tv, 0x5c) + I32(tv, 0x58));
   for (s32 y = I32(tv, 0x5c); I32(tv, 0x64) >= y; y++, row += I32(tv, 0x50)) {
-    u8 **p = row;
+    u8 *P32 *p = row;
     for (s32 x = I32(tv, 0x58); I32(tv, 0x60) >= x; x++, p++)
       if (*p) ORIG(0x00426c70, void(__thiscall *)(u8 *, u8 *, s32, s32))(*p, PTR(tv, 0x4c), (x - I32(tv, 0x58)) * I32(tv, 0x54) + 0x32, (y - I32(tv, 0x5c)) * I32(tv, 0x54) + 5);
   }
@@ -519,7 +519,7 @@ void __fastcall TerrainCell_Free(u8 *c) {
 /* ---- cell debug map, block load, viewer, terrain ---- */
 #define g_Camera GLOBAL(0x004b35b0, s32)
 #define g_HazeFar GLOBAL(0x004b36b0, s32)
-#define VCALL(o, i, flags) ((u32(__thiscall *)(u8 *, u32))(*(void ***)(o))[i])(o, flags)
+#define VCALL(o, i, flags) ((u32(__thiscall *)(u8 *, u32))(*(void *P32 *P32 *)(o))[i])(o, flags)
 
 /* 00426c70: a cell's colours blitted to the debug surface at x / y
    (clipped to 50 / 5 and the surface; the clipped source offset steps rows
@@ -542,7 +542,7 @@ void __thiscall TerrainCell_DrawDebugMap(u8 *c, u8 *blk, s32 x, s32 y) {
   u8 *src = ct * sm1 + PTR(c, 0xc) + cl;
   s32 stride = sm1 + 1;
   for (s32 r = 0; r < h; r++, src += stride) {
-    u8 *S2 = GLOBAL(0x0049f980, u8 *);
+    u8 *S2 = GLOBAL(0x0049f980, u8 *P32);
     u8 *dst = PTR(S2, 0) + (I32(S2, 4) + 1) * (r + y) + x;
     for (s32 k = 0; k < w; k++) dst[k] = src[k];
   }
@@ -680,7 +680,7 @@ u32 __fastcall Terrain_Update(u8 *t) {
   g_TerrainStamp++;
   ORIG(0x0041f1b0, void(__thiscall *)(void *, s32))((void *)0x004ab108, g_TerrainStamp);
   u32 e = ORIG(0x00487a20, u32(__fastcall *)(void *))((void *)0x004b17f0);
-  u8 **vs = (u8 **)(t + 0xcc);
+  u8 *P32 *vs = (u8 *P32 *)(t + 0xcc);
   for (s32 i = 0; I32(t, 0xc8) > i; i++) {
     u8 *v = vs[i];
     if (!I32(v, 8)) continue;
@@ -699,7 +699,7 @@ u32 __fastcall Terrain_Update(u8 *t) {
    new one (up to 4) */
 void __fastcall Terrain_Draw(u8 *t) {
   s32 n = I32(t, 0xc8);
-  u8 **vs = (u8 **)(t + 0xcc);
+  u8 *P32 *vs = (u8 *P32 *)(t + 0xcc);
   void(__fastcall *prep)(u8 *) = ORIG(0x0045bd10, void(__fastcall *)(u8 *));
   for (s32 i = 0; i < n; i++) if (I32(vs[i], 8) == g_Camera) { prep(vs[i]); return; }
   for (s32 i = 0; i < n; i++) if (I32(vs[i], 8) == 0) { prep(vs[i]); return; }
@@ -714,7 +714,7 @@ void __fastcall Terrain_Draw(u8 *t) {
 s32 *__thiscall Terrain_HeightAt(u8 *t, s32 *out, s32 *xyz, s32 *normal, u32 detail) {
   ORIG(0x0046de80, s32(__thiscall *)(s32 *, s32, s32, s32))(normal, 0, 0, 1);
   u32 h = ORIG(0x00424130, u32(__thiscall *)(u8 *, const s32 *))(PTR(t, 0xe0), xyz);
-  u8 **vs = (u8 **)(t + 0xcc);
+  u8 *P32 *vs = (u8 *P32 *)(t + 0xcc);
   U8(t, 0x1cc) = 0;
   for (s32 i = 0; I32(t, 0xc8) > i; i++) {
     u8 *v = vs[i];
@@ -729,7 +729,7 @@ s32 *__thiscall Terrain_HeightAt(u8 *t, s32 *out, s32 *xyz, s32 *normal, u32 det
 }
 /* 0045bfe0 */
 void __fastcall Terrain_DrawDebugMaps(u8 *t) {
-  u8 **vs = (u8 **)(t + 0xcc);
+  u8 *P32 *vs = (u8 *P32 *)(t + 0xcc);
   for (s32 i = 0; I32(t, 0xc8) > i; i++) if (I32(vs[i], 8) == g_Camera) ORIG(0x0045bda0, void(__fastcall *)(u8 *))(vs[i]);
 }
 /* 00437230: TERRAIN\name.IFF: FORM TERA (VERS, INFO, FORM BLOX: LEVL block
@@ -780,7 +780,7 @@ void __thiscall Terrain_Load(u8 *t, const char *name) {
 /* 004374c0 */
 void __fastcall Terrain_dtor(u8 *t) {
   I32(t, 0) = 0x0049bd40;
-  u8 **vs = (u8 **)(t + 0xcc);
+  u8 *P32 *vs = (u8 *P32 *)(t + 0xcc);
   for (s32 i = 0; I32(t, 0xc8) > i; i++) if (vs[i]) VCALL(vs[i], 0, 1);
   ORIG(0x00487970, void(__fastcall *)(void *))((void *)0x004b17f0);
   if (PTR(t, 0xe0)) VCALL(PTR(t, 0xe0), 0, 3);
@@ -796,12 +796,12 @@ static void terrain_ab(u8 *t, const char *nm, u32 seed);
 /* 00420670: the mission's TERA chunk: a new terrain unless it names the
    one at 004a2720 (then 004a2708 stays); registered as an object */
 void __cdecl World_ReadTerrain(u8 *iff) {
-  if (!ORIG(0x00483830, s32(__thiscall *)(u8 *, u32, u32))(iff, 0x41524554, 0)) { GLOBAL(0x004a2708, u8 *) = 0; return; }
+  if (!ORIG(0x00483830, s32(__thiscall *)(u8 *, u32, u32))(iff, 0x41524554, 0)) { GLOBAL(0x004a2708, u8 *P32) = 0; return; }
   s32 nm[2];
   ORIG(0x00489900, void(__thiscall *)(s32 *, u8 *))(nm, iff);
   if (GLOBAL(0x004a2720, s32) == nm[0] && GLOBAL(0x004a2724, s32) == nm[1]) return;
   u8 *t = op_new(0x1d0);
-  if (!t) GLOBAL(0x004a2708, u8 *) = 0;
+  if (!t) GLOBAL(0x004a2708, u8 *P32) = 0;
   else {
     ORIG(0x00486f10, void(__fastcall *)(u8 *))(t);
     ORIG(0x004834e0, void(__fastcall *)(u8 *))(t + 0x24);
@@ -813,10 +813,14 @@ void __cdecl World_ReadTerrain(u8 *iff) {
     if (ab < 0) { char e[8]; ab = GetEnvironmentVariableA("WC3PORT_TERRAIN_AB", e, sizeof e) > 0 && e[0] != '0'; }
     u32 seed = GLOBAL(0x004a834c, u32);
     ORIG(0x00437230, void(__thiscall *)(u8 *, const char *))(t, (const char *)nm);
-    if (ab) terrain_ab(t, (const char *)nm, seed);
-    GLOBAL(0x004a2708, u8 *) = t;
+#ifndef PORT_NO_TESTS
+    if (ab) terrain_ab(t, (const char *)nm, seed);   /* (a DLL check against the original) */
+#else
+    (void)seed;
+#endif
+    GLOBAL(0x004a2708, u8 *P32) = t;
   }
-  ORIG(0x004867b0, void(__thiscall *)(void *, u8 *))((void *)0x004b2540, GLOBAL(0x004a2708, u8 *));
+  ORIG(0x004867b0, void(__thiscall *)(void *, u8 *))((void *)0x004b2540, GLOBAL(0x004a2708, u8 *P32));
 }
 
 /* ---- terrain objects (ground objects by map cell) ----
@@ -824,7 +828,7 @@ void __cdecl World_ReadTerrain(u8 *iff) {
    +0xc8, +0xcc, extent +0xbc, half extent +0xc0. The destroyed-object bits
    per cell live at 004a3fd0. ObjectCell (0x18): vt 0049ce30, +4 stamp,
    +8 count, +0xc bucket, +0x10 u16 index, +0x14 objects. */
-#define g_ObjDead GLOBAL(0x004a3fd0, u32 *)
+#define g_ObjDead GLOBAL(0x004a3fd0, u32 *P32)
 
 /* 00448ee0: the objects map record (s16 cells per side, cell size, view
    range, +0xa, file name) */
@@ -890,7 +894,7 @@ void __fastcall TerrainObjects_UpdateCells(u8 *ov) {
   for (s32 y = fy0; fy1 >= y; y++) for (s32 x = fx0; fx1 >= x; x++) {
     s32 xc = x < 0 ? 0 : x >= I32(ov, 8) ? I32(ov, 8) - 1 : x;
     s32 yc = y < 0 ? 0 : y >= I32(ov, 8) ? I32(ov, 8) - 1 : y;
-    u8 **slot = (u8 **)PTR(PTR(ov, 4), 0xc) + (I32(ov, 8) * yc + xc);
+    u8 *P32 *P32 slot = (u8 *P32 *)PTR(PTR(ov, 4), 0xc) + (I32(ov, 8) * yc + xc);
     if (*slot) I32(*slot, 4) = stamp;
     else {
       u8 *c = op_new(0x18);
@@ -900,7 +904,7 @@ void __fastcall TerrainObjects_UpdateCells(u8 *ov) {
         ORIG(0x00449350, void(__thiscall *)(u8 *, u8 *, s32, s32))(c, PTR(ov, 4) + 0x18, idx, stamp);
         *slot = c;
       } else *slot = 0;
-      ORIG(0x0041f0f0, void(__thiscall *)(void *, u8 **))((void *)0x004ab108, slot);
+      ORIG(0x0041f0f0, void(__thiscall *)(void *, u8 *P32 *))((void *)0x004ab108, slot);
     }
     ORIG(0x00449650, void(__fastcall *)(u8 *))(*slot);
   }
@@ -933,7 +937,7 @@ void __thiscall ObjectCell_Load(u8 *c, u8 *pak, s32 idx, s32 unused) {
   I32(c, 8) = n;
   if (GLOBAL(0x004a8010, u8) && n > 3) I32(c, 8) = 3;
   else if (GLOBAL(0x004a8008, u8) && I32(c, 8) > 5) I32(c, 8) = 5;
-  u8 **arr = (u8 **)op_new((u32)I32(c, 8) << 2);
+  u8 *P32 *arr = (u8 *P32 *)op_new((u32)I32(c, 8) << 2);
   PTR(c, 0x14) = (u8 *)arr;
   u32 bit = 1, dead = g_ObjDead[idx];
   for (s32 i = 0; I32(c, 8) > i; i++, bit <<= 1) {
@@ -982,7 +986,7 @@ u32 __thiscall ObjectCell_MarkDestroyed(u8 *c, u8 *obj) {
   s32 n = I32(c, 8);
   if (!n) return 0;
   u32 bit = 1;
-  u8 **p = (u8 **)PTR(c, 0x14);
+  u8 *P32 *p = (u8 *P32 *)PTR(c, 0x14);
   if (!(n > 0)) return (u32)p & ~0xffu;
   for (s32 k = 0; k < n; k++, bit += bit, p++)
     if (*p == obj) { u32 *d = g_ObjDead; d[U16(c, 0x10)] |= bit; return ((u32)d & ~0xffu) | 1; }
@@ -993,10 +997,10 @@ void __thiscall ObjectCells_MarkDestroyed(void *unused, u8 *obj) {
   (void)unused;
   u8 *node = 0;
   for (;;) {
-    node = node ? PTR(node, 4) : GLOBAL(0x004ab10c, u8 *);
+    node = node ? PTR(node, 4) : GLOBAL(0x004ab10c, u8 *P32);
     if (!node) return;
     u8 *c = PTR(node, 8);
-    if (((s32(__fastcall *)(u8 *))(*(void ***)c)[2])(c) == 10 && (u8)ORIG(0x00449670, u32(__thiscall *)(u8 *, u8 *))(c, obj)) return;
+    if (((s32(__fastcall *)(u8 *))(*(void *P32 *P32 *)c)[2])(c) == 10 && (u8)ORIG(0x00449670, u32(__thiscall *)(u8 *, u8 *))(c, obj)) return;
   }
 }
 
@@ -1158,6 +1162,7 @@ const Hook terrain_hooks[] = {
   {0x00420670, (void *)World_ReadTerrain, "World_ReadTerrain"}, {0x0045bda0, (void *)TerrainViewer_DrawDebugMap, "TerrainViewer_DrawDebugMap"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- tests ---- */
 static s32 fr(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
 
@@ -1330,7 +1335,7 @@ static int t_tdraw(void) {
       s32 a = r * g + c, b = a + 1, d = a + g, e = d + 1;
       s32 vi[3] = {a, k ? e : b, k ? d : e};
       if (fr(0, 7) == 0) { s32 tmp = vi[1]; vi[1] = vi[2]; vi[2] = tmp; }
-      *(void ***)t = g_tvt;
+      *(void *P32 *P32 *)t = g_tvt;
       I32(t, 0x14) = nt;
       for (int j = 0; j < 3; j++) I32(t, 8 + 4 * j) = vi[j];   /* indices: linked per side below */
       nt++;
@@ -1667,7 +1672,7 @@ static int t_tframe(void) {
     g_Camera = fr(0, 3); g_HazeFar = fr(0, 110); s32 stamp = fr(0, 40);
     for (int k = 0; k < 6; k++) {
       for (int i = 0; i < 0xe4; i++) vw[0][k][i] = (u8)rng_next();
-      *(void ***)vw[0][k] = g_tvvt;
+      *(void *P32 *P32 *)vw[0][k] = g_tvvt;
       I32(vw[0][k], 8) = fr(0, 3); I32(vw[0][k], 0xc) = fr(0, 40); I32(vw[0][k], 0x10) = fr(0, 4);
       PTR(vw[0][k], 4) = fr(0, 7) ? t[0] : 0; PTR(vw[0][k], 0x94) = fr(0, 1) ? blk[fr(0, 3)] : 0;
       for (int i = 0x70; i < 0x80; i += 4) I32(vw[0][k] + 0x14, i) = fr(-1000, 1000);
@@ -1787,3 +1792,6 @@ static void terrain_ab(u8 *t, const char *nm, u32 seed) {
 }
 
 const Test terrain_tests[] = {{"terrain helpers", t_thelp}, {"terrain spans", t_tspan}, {"terrain projection", t_tproj}, {"terrain draw", t_tdraw}, {"terrain view", t_tview}, {"terrain cells", t_tcells}, {"terrain height", t_theight}, {"terrain frame", t_tframe}, {0}};
+#else
+const Test terrain_tests[] = {{0}};
+#endif

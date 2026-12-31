@@ -11,8 +11,8 @@
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U32(p, o) (*(u32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(o, i) (((void **)PTR(o, 0))[i])
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(o, i) (((void *P32 *)PTR(o, 0))[i])
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
 #define crt_rand ORIG(0x00491050, s32(__cdecl *)(void))
@@ -42,7 +42,7 @@
 #define Mobile_InitType_ ORIG(0x0045dd40, void(__thiscall *)(u8 *, u8 *))
 #define Mobile_dtor_ ORIG(0x0045dd60, void(__fastcall *)(u8 *))
 #define g_FrameTime GLOBAL(0x004ab280, s32)
-#define g_Terrain GLOBAL(0x004a2708, u8 *)
+#define g_Terrain GLOBAL(0x004a2708, u8 *P32)
 #define g_ErrBuf ((char *)0x004aa2a8)
 #define TAG(a, b, c, d) ((u32)(d) << 24 | (u32)(c) << 16 | (u32)(b) << 8 | (u32)(a))
 
@@ -331,10 +331,11 @@ const Hook objtypes_hooks[] = {
   {0x00443bc0, (void *)Distant_dtor, "Distant_dtor"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test */
 typedef struct {
   u8 pad[0x10], obj[0x100], type[0x100], iff[0xa8], app[0x20], heap[0x100];
-  void *appvt[8], *typevt[8];
+  void *P32 appvt[8], *P32 typevt[8];
 } OSide;
 static OSide g_os[2];
 static int g_osd;
@@ -490,3 +491,6 @@ static int t_objtypes(void) {
   return bad;
 }
 const Test objtypes_tests[] = {{"object types", t_objtypes}, {0}};
+#else
+const Test objtypes_tests[] = {{0}};
+#endif

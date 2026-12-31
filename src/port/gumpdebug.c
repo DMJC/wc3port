@@ -11,11 +11,11 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U16(p, o) (*(u16 *)((u8 *)(p) + (o)))
-#define P(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define P(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 
-#define SCREEN GLOBAL(0x0049f97c, u8 *)
+#define SCREEN GLOBAL(0x0049f97c, u8 *P32)
 #define LANGUAGE GLOBAL(0x004a9720, s32)
-#define FONTS GLOBAL(0x004a95d0, u8 *)
+#define FONTS GLOBAL(0x004a95d0, u8 *P32)
 #define SND ((u8 *)0x004a9580)
 #define SND_MUTED GLOBAL(0x0049f280, s32)
 #define SND_VOLUME GLOBAL(0x0049f278, s32)
@@ -23,10 +23,10 @@
 #define MUSIC_ON GLOBAL(0x004a3a94, u8)
 #define DETAIL GLOBAL(0x0049f744, u32)
 #define OPT_DIRTY GLOBAL(0x004a11cc, s32)
-#define POINTER GLOBAL(0x004b19a4, u8 *)
-#define EVQ GLOBAL(0x004a7b48, u8 *)
+#define POINTER GLOBAL(0x004b19a4, u8 *P32)
+#define EVQ GLOBAL(0x004a7b48, u8 *P32)
 #define STACK_TOP GLOBAL(0x004a7b4c, s32)
-#define STACK ((u8 **)0x004b2000)
+#define STACK ((u8 *P32 *)0x004b2000)
 #define SCREEN_NO GLOBAL(0x004ab84c, s32)
 #define DBG_FONT GLOBAL(0x004a1158, u32)
 #define DBG_POS GLOBAL(0x004a115c, s32)
@@ -64,8 +64,8 @@
 #define Gump_RegisterKey ORIG(0x00481540, void(__cdecl *)(u8 *, ...))
 #define Gump_ScreenLeft ORIG(0x004812a0, s32(__fastcall *)(u8 *))
 #define Gump_ScreenTop ORIG(0x004812c0, s32(__fastcall *)(u8 *))
-#define Gump_FindNextById ORIG(0x00401200, void(__cdecl *)(u8 **, u8 *, s32, s32))
-#define Gump_FindPrevById ORIG(0x004012b0, void(__cdecl *)(u8 **, u8 *, s32, s32))
+#define Gump_FindNextById ORIG(0x00401200, void(__cdecl *)(u8 *P32 *, u8 *, s32, s32))
+#define Gump_FindPrevById ORIG(0x004012b0, void(__cdecl *)(u8 *P32 *, u8 *, s32, s32))
 #define Mouse_SetPos ORIG(0x00470930, void(__cdecl *)(s32, s32))
 #define GumpEvent_Set ORIG(0x00482650, u8 *(__thiscall *)(u8 *, u32, u32, u32, u32, u32, u32, u32))
 #define GumpEvent_dtor ORIG(0x00482690, void(__fastcall *)(u8 *))
@@ -241,7 +241,7 @@ void __cdecl DebugConsole_EditVar(void) {
 }
 /* 00411e80: the gameflow state, flags, variables and stacks to a file */
 void __cdecl DebugConsole_ShowStacks(void) {
-  u8 *f = crt_fopen((const char *)0x004a193c, (const char *)0x004a194c);
+  u8 *P32 f = crt_fopen((const char *)0x004a193c, (const char *)0x004a194c);
   crt_fprintf(f, (const char *)0x004a18e8);
   crt_fprintf(f, (const char *)0x004a1894);
   crt_fprintf(f, (const char *)0x004a1840);
@@ -280,7 +280,7 @@ u8 *__thiscall GumpT1F8_ctor(u8 *g, u8 *parent, s32 id) {
   *(u32 *)g = 0x0049b5f8;
   Gump_RegisterKey(g, 0x432, 0x832, 0x448, 0x450, 0x848, 0x850, 0x82d, 0x803, 0x805, 0x44b, 0x44d,
                    0x81f, 0x819, 0x825, 0xf, 0x20f, 0x1c, 0x824, 0);
-  u8 *bm = *(u8 **)SCREEN;
+  u8 *bm = *(u8 *P32 *)SCREEN;
   I32(g, 0x2c) = I32(bm, 4);
   I32(g, 0x24) = 0;
   I32(g, 0x28) = 0;
@@ -297,7 +297,7 @@ u8 *__thiscall GumpT1F8_Destroy(u8 *g, u32 flags) {
 }
 static int in_screen3(s32 id) { return id == 0x11 || id == 7 || id == 3 || id == 5; }
 /* the pointer to the middle of the gump focused (or a set place) */
-static void focus_to(u8 *f) {
+static void focus_to(u8 *P32 f) {
   s32 x = (I32(f, 0x2c) - I32(f, 0x24) + 1) / 2;
   x += Gump_ScreenLeft(f);
   s32 hy = (I32(f, 0x30) - I32(f, 0x28) + 1) / 2;
@@ -311,7 +311,7 @@ static void focus_to(u8 *f) {
 }
 static void tab_next(void) {
   if (STACK_TOP == -1 || !STACK[STACK_TOP]) return;
-  u8 *f = 0;
+  u8 *P32 f = 0;
   Gump_FindNextById(&f, top_gump(), FOCUS_LAST, -1);
   if (f) {
     if (SCREEN_NO == 3 && in_screen3(I32(f, 0xc))) {
@@ -327,7 +327,7 @@ found:
 }
 static void tab_prev(void) {
   if (STACK_TOP == -1 || !STACK[STACK_TOP]) return;
-  u8 *f = 0;
+  u8 *P32 f = 0;
   Gump_FindPrevById(&f, top_gump(), FOCUS_LAST, -1);
   if (f) {
     if (SCREEN_NO == 3 && in_screen3(I32(f, 0xc))) {
@@ -375,8 +375,8 @@ static void ask_quit(void) {
     crt_sprintf(buf, (const char *)0x004a1950);
     DrawText(SCREEN, 0x9b, 0xe6, I32(FONTS, 0x18), buf, WHITE);
   }
-  u8 *o = GLOBAL(0x004a7dfc, u8 *);
-  ((void(__fastcall *)(u8 *))(*(void ***)o)[1])(o);
+  u8 *o = GLOBAL(0x004a7dfc, u8 *P32);
+  ((void(__fastcall *)(u8 *))(*(void *P32 *P32 *)o)[1])(o);
   u8 c = App_WaitForMessage();
   if ((LANGUAGE == 0 && (c == 'Y' || c == 'y')) || (LANGUAGE == 2 && (c == 'O' || c == 'o')) || (LANGUAGE == 1 && (c == 'J' || c == 'j'))) {
     GLOBAL(0x004a3580, s32) = 0;
@@ -468,6 +468,7 @@ const Hook gumpdebug_hooks[] = {
   {0x00412c10, (void *)GumpT1F8_OnButton2Down, "GumpT1F8_OnButton2Down"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: every hook against the original on the same random state */
 static u32 g_gd_seed, g_gd_fold, g_gd_ev[8];
 static u8 g_gd_g[0x60], g_gd_fonts[0x20], g_gd_ptr[0x40], g_gd_top[0x60], g_gd_view[0x20], g_gd_bm[0x10], g_gd_obj[8], g_gd_parent[4];
@@ -533,7 +534,7 @@ static s32 gd_key(u32 ecx, const u32 *a) { gd_mix(3); static const char k[] = "Y
 static s32 gd_find(u32 ecx, const u32 *a) {
   gd_mix(gd_canon(a[0]) + 3 * a[1] + 5 * a[2] + 7 * a[3]);
   int k = gd_r(0, 3);
-  *(u8 **)a[0] = k == 3 && a[2] != 0x7fffffff ? 0 : g_gd_found[k % 3];
+  *(u8 *P32 *)a[0] = k == 3 && a[2] != 0x7fffffff ? 0 : g_gd_found[k % 3];
   return 0;
 }
 static const u32 g_gd_globs[] = {
@@ -580,7 +581,7 @@ static int t_gumpdebug(void) {
   for (int i = 0; i < 0x100; i++) keep_tab[i] = ((u32 *)0x004aba08)[i];
   for (int i = 0; i < 0x60; i++) keep_tab[0x100 + i] = ((u32 *)0x004ab840)[i];
   g_gd_ovt[1] = (u32)g_trace_thunks[ND - 1];
-  *(u32 **)g_gd_obj = g_gd_ovt;
+  *(u32 *P32 *)g_gd_obj = g_gd_ovt;
   int bad = 0;
   for (int it = 0; it < 7000; it++) {
     const Hook *hk = &gumpdebug_hooks[it % NH];
@@ -594,11 +595,11 @@ static int t_gumpdebug(void) {
       for (int k = 0; k < 3; k++) if (gd_rand() & 1) { static const u8 ids[] = {0x11, 7, 3, 5, 8, 0xc, 0x31}; I32(g_gd_found[k], 0xc) = ids[gd_r(0, 6)]; }
       for (int i = 0; i < 0x100; i++) g_gd_buf[i] = (char)gd_rand();
       I32(g_gd_bm, 4) = gd_r(300, 640); I32(g_gd_bm, 8) = gd_r(200, 480);
-      *(u8 **)g_gd_view = g_gd_bm;
+      *(u8 *P32 *)g_gd_view = g_gd_bm;
       for (int i = 0; i < NGD; i++) *(u32 *)g_gd_globs[i] = gd_rand() & 1 ? (u32)gd_r(-1, 11) : gd_word();
       for (int i = 0; i < 0x100; i++) ((u32 *)0x004aba08)[i] = gd_word();
       for (int i = 0; i < 0x60; i++) ((u32 *)0x004ab840)[i] = gd_word();
-      SCREEN = g_gd_view; FONTS = g_gd_fonts; POINTER = g_gd_ptr; GLOBAL(0x004a7dfc, u8 *) = g_gd_obj;
+      SCREEN = g_gd_view; FONTS = g_gd_fonts; POINTER = g_gd_ptr; GLOBAL(0x004a7dfc, u8 *P32) = g_gd_obj;
       LANGUAGE = gd_r(0, 3); SCREEN_NO = gd_r(2, 9); DETAIL = gd_rand() & 1 ? (u32)gd_r(0x10, 0x95) : gd_word();
       GLOBAL(0x004a3a94, u32) = gd_rand() & 1 ? 0 : 1; GLOBAL(0x004a3578, u32) = gd_rand() & 1 ? 0 : 1;
       STACK_TOP = gd_r(0, 3); STACK[STACK_TOP] = gd_rand() % 8 ? g_gd_top : 0;
@@ -647,3 +648,6 @@ static int t_gumpdebug(void) {
   return bad;
 }
 const Test gumpdebug_tests[] = {{"debug gumps", t_gumpdebug}, {0}};
+#else
+const Test gumpdebug_tests[] = {{0}};
+#endif

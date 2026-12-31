@@ -30,21 +30,21 @@
 #include "../api.h"
 #include "../crt.h"
 
-#define g_MemBlockList GLOBAL(0x004a7ea4, MemBlock *)
+#define g_MemBlockList GLOBAL(0x004a7ea4, MemBlock *P32)
 #define g_MemBlockMaxSize GLOBAL(0x004a7ea8, s32)
 #define g_FileCacheBytes GLOBAL(0x004a7e80, s32)
 #define g_FileCacheLimit GLOBAL(0x004a7e84, s32)
-#define g_FileCacheList GLOBAL(0x004a7e88, CacheEntry *)
+#define g_FileCacheList GLOBAL(0x004a7e88, CacheEntry *P32)
 #define g_FileCacheOn GLOBAL(0x004a7e8c, u8)          /* first byte of a static object */
-#define g_CacheWinBuf GLOBAL(0x004a7e90, u8 *)        /* 0x1000 bytes */
-#define g_CacheWinFile GLOBAL(0x004a7e94, FileBase *)
+#define g_CacheWinBuf GLOBAL(0x004a7e90, u8 *P32)        /* 0x1000 bytes */
+#define g_CacheWinFile GLOBAL(0x004a7e94, FileBase *P32)
 #define g_CacheWinStart GLOBAL(0x004a7e98, s32)
 #define g_CacheWinEnd GLOBAL(0x004a7e9c, s32)
 #define g_FileCacheBusy GLOBAL(0x004a7ea0, u8)
-#define g_hInstance GLOBAL(0x004a7e64, HANDLE)
+#define g_hInstance GLOBAL(0x004a7e64, HANDLE P32)
 typedef void(__cdecl *FatalErrorFn)(const char *, u32, u32);
-#define g_FatalErrorHook GLOBAL(0x004a09d4, FatalErrorFn)
-#define g_TreeFiles ((TreeFile **)0x004b2518)
+#define g_FatalErrorHook NAT(GLOBAL(0x004a09d4, FatalErrorFn P32))
+#define g_TreeFiles ((TreeFile *P32 *)0x004b2518)
 #define g_TreeFilesInit GLOBAL(0x004a7e70, u8)
 #define FILE_WINDOW_VALID 0x80                        /* FileBase.flags */
 
@@ -238,19 +238,19 @@ MemBlock *__thiscall MemBlock_Share(MemBlock *d, MemBlock *s) {
 
 /* ---- file cache */
 /* 00485430 */
-void __cdecl Ring_InsertTail(Ring **h, Ring *n) {
+void __cdecl Ring_InsertTail(Ring *P32 *h, Ring *n) {
   if (!n) return;
   if (*h) { n->next = *h; n->prev = (*h)->prev; (*h)->prev->next = n; (*h)->prev = n; return; }
   *h = n; n->prev = n; n->next = n;
 }
-/* 00485410 */ void __cdecl Ring_InsertHead(Ring **h, Ring *n) { if (n) { Ring_InsertTail(h, n); *h = n; } }
+/* 00485410 */ void __cdecl Ring_InsertHead(Ring *P32 *h, Ring *n) { if (n) { Ring_InsertTail(h, n); *h = n; } }
 /* 00485470 */
-void __cdecl Ring_Unlink(Ring **h, Ring *n) {
+void __cdecl Ring_Unlink(Ring *P32 *h, Ring *n) {
   if (!n) return;
   if (*h == n) { Ring *nx = n->next; *h = 0; if (nx != n) *h = nx; }
   n->next->prev = n->prev; n->prev->next = n->next;
 }
-#define RING(p) ((Ring **)(p))
+#define RING(p) ((Ring *P32 *)(p))
 
 /* 004853d0 */
 CacheEntry *__cdecl FileCache_Find(const char *name) {
@@ -279,7 +279,7 @@ s32 __cdecl FileCache_Remove(const char *name) {
 
 /* 00485540: the entry of f's root file, created (most recent) if new. */
 CacheEntry *__cdecl FileCache_FindOrAdd(FileBase *f) {
-  const char *name = f->root ? f->root->name : f->name;
+  const char *name = f->root ? (const char *)f->root->name : f->name;   /* (a cast: clang miscompiles a ?: mixing __ptr32 and native pointers) */
   CacheEntry *e = FileCache_Find(name);
   if (!e) {
     e = Mem_Calloc(0x60, 1);
@@ -324,7 +324,7 @@ void __cdecl FileCache_Trim(void) {
 
 /* 004856f0: copy up to n bytes at f's position from cached blocks into *dst
    (advancing both); stops at the first byte not cached. */
-s32 __cdecl FileCache_ReadBlocks(FileBase *f, CacheEntry *e, s32 n, u8 **dst) {
+s32 __cdecl FileCache_ReadBlocks(FileBase *f, CacheEntry *e, s32 n, u8 *P32 *dst) {
   s32 total = 0;
   if (!e || !n) return 0;
   for (;;) {
@@ -352,7 +352,7 @@ static void window_set(FileBase *f, s32 start, s32 end) {
    the cache's own reads below get through). Misses are read in blocks of up
    to 32 KB. */
 u32 __cdecl File_ReadMemory(FileBase *f, void *buf, u32 n) {
-  u8 *dst = buf;
+  u8 *P32 dst = buf;
   if (g_FileCacheBusy || !g_FileCacheOn) return 0;
   g_FileCacheBusy = 1;
   if (g_CacheWinFile == f && (f->flags & FILE_WINDOW_VALID)) {
@@ -373,7 +373,7 @@ u32 __cdecl File_ReadMemory(FileBase *f, void *buf, u32 n) {
         s32 got = FileCache_ReadBlocks(f, e, n, &dst);
         total += got; n -= got;
         if (!n) {
-          s32 pos = f->pos; u8 *w = g_CacheWinBuf;
+          s32 pos = f->pos; u8 *P32 w = g_CacheWinBuf;
           s32 wn = FileCache_ReadBlocks(f, e, 0x1000, &w);
           f->pos = pos;
           if (wn) window_set(f, pos, f->pos + wn);
@@ -433,7 +433,7 @@ u8 *__fastcall FileCache_StaticInit(u8 *self) { *self = 0; g_CacheWinBuf = Mem_A
 void __cdecl FileCache_StaticExit(void) { Mem_Free(g_CacheWinBuf); g_CacheWinBuf = 0; }
 
 /* ---- RefPack (004862f0) */
-static struct { FileBase *file; u32 remaining; u8 *buf; u32 end; } rp;
+static struct { FileBase *P32 file; u32 remaining; u8 *P32 buf; u32 end; } rp;
 
 /* 00486248: refill the input buffer from the archive, keeping the unread
    tail [in, end) at its start. Returns 1 when the input is exhausted. */
@@ -504,8 +504,8 @@ s32 __cdecl RefPack_Decode(u8 *dst, u8 *src, s32 total, s32 got, FileBase *file)
 
 /* ---- LZW (00486549) */
 static struct {
-  u8 *dict; FileBase *file; u32 remaining;
-  const u8 *in; u8 *buf; u32 limit;
+  u8 *P32 dict; FileBase *P32 file; u32 remaining;
+  const u8 *P32 in; u8 *P32 buf; u32 limit;
   u32 bitpos, nbits, max, mask, next, prev, first;
 } lz;
 static u8 lz_stack[0x4000];
@@ -635,29 +635,30 @@ const Hook mem_hooks[] = {
   {0x00486549, (void *)Lzw_Decode, "Lzw_Decode"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-tests: original vs port. The block list and the cache are
    globals shared with the rest of the game, so each test runs the same
    seeded script twice, once on the originals and once on the ports, from
    the same starting state, and compares the two traces. */
 typedef struct {
-  MemBlock *(__fastcall *ctor)(MemBlock *);
-  void(__fastcall *dtor)(MemBlock *);
-  void(__fastcall *free_)(MemBlock *);
-  s32(__thiscall *alloc)(MemBlock *, s32);
-  void *(__fastcall *get_ptr)(MemBlock *);
-  u32(__fastcall *get_size)(MemBlock *);
-  void(__thiscall *move)(MemBlock *, MemBlock *);
-  MemBlock *(__thiscall *share)(MemBlock *, MemBlock *);
-  void(__cdecl *release)(MemBlock *);
-  s32(__cdecl *reload)(MemBlock *, char);
-  s32(__cdecl *lzw)(u8 *, u8 *, s32, s32, FileBase *);
-  s32(__cdecl *refpack)(u8 *, u8 *, s32, s32, FileBase *);
-  u32(__thiscall *read)(FileBase *, void *, u32);
-  void(__thiscall *seek)(FileBase *, s32);
-  void(__fastcall *close)(FileBase *);
-  s32(__thiscall *tre_open)(TreeFile *, const char *);
-  s32(__thiscall *open_child)(TreeFile *, FileBase *);
-  s32(__cdecl *cache_remove)(const char *);
+  MemBlock *(__fastcall *P32 ctor)(MemBlock *);
+  void(__fastcall *P32 dtor)(MemBlock *);
+  void(__fastcall *P32 free_)(MemBlock *);
+  s32(__thiscall *P32 alloc)(MemBlock *, s32);
+  void *(__fastcall *P32 get_ptr)(MemBlock *);
+  u32(__fastcall *P32 get_size)(MemBlock *);
+  void(__thiscall *P32 move)(MemBlock *, MemBlock *);
+  MemBlock *(__thiscall *P32 share)(MemBlock *, MemBlock *);
+  void(__cdecl *P32 release)(MemBlock *);
+  s32(__cdecl *P32 reload)(MemBlock *, char);
+  s32(__cdecl *P32 lzw)(u8 *, u8 *, s32, s32, FileBase *);
+  s32(__cdecl *P32 refpack)(u8 *, u8 *, s32, s32, FileBase *);
+  u32(__thiscall *P32 read)(FileBase *, void *, u32);
+  void(__thiscall *P32 seek)(FileBase *, s32);
+  void(__fastcall *P32 close)(FileBase *);
+  s32(__thiscall *P32 tre_open)(TreeFile *, const char *);
+  s32(__thiscall *P32 open_child)(TreeFile *, FileBase *);
+  s32(__cdecl *P32 cache_remove)(const char *);
 } MemImpl;
 static const MemImpl M_ORIG = {
   (void *)0x484760, (void *)0x484780, (void *)0x4847a0, (void *)0x4847c0, (void *)0x4847e0,
@@ -728,7 +729,7 @@ static void phase_begin(int ph) {
 
 static TreeFile g_tre;
 static void tree_destroy(const MemImpl *X, TreeFile *t) {
-  for (int k = 0; k < 8; k++) X->dtor(&t->children[k]);
+  for (int k = 0; k < 8; k++) NAT(X->dtor)(&t->children[k]);
   for (int k = 0; k < 8; k++) if (g_TreeFiles[k] == t) g_TreeFiles[k] = 0;
 }
 
@@ -749,7 +750,7 @@ static int t_decode(void) {
   state_begin(0);
   for (int a = 0; arcs[a]; a++) {
     TreeFile_ctor_orig(&g_tre);
-    if (M_ORIG.tre_open(&g_tre, arcs[a]) != 1) { log_fmt("  %s: open failed\n", arcs[a]); bad++; tree_destroy(&M_ORIG, &g_tre); continue; }
+    if (NAT(M_ORIG.tre_open)(&g_tre, arcs[a]) != 1) { log_fmt("  %s: open failed\n", arcs[a]); bad++; tree_destroy(&M_ORIG, &g_tre); continue; }
     TreeHeader *hd = &g_tre.header;
     for (s32 e = hd->names_end; e + 8 <= hd->index_size; e += 8) {
       s32 *ent = (s32 *)(g_tre.index + e);
@@ -768,7 +769,7 @@ static int t_decode(void) {
           mem_set(g_dst[x], 0xcd, unpacked + 0x100);
           mem_set(g_src[x], 0, 0x5000);
           g_tre.file.pos = start;
-          u32 got = X->read(&g_tre.file, g_src[x], want);
+          u32 got = NAT(X->read)(&g_tre.file, g_src[x], want);
           r[x] = (refpack ? X->refpack : X->lzw)(g_dst[x], g_src[x], packed, got, &g_tre.file);
           pos[x] = g_tre.file.pos;
         }
@@ -781,7 +782,7 @@ static int t_decode(void) {
         if (w == 0 && (u32)r[0] != unpacked) mism_size++;
       }
     }
-    M_ORIG.close(&g_tre.file);
+    NAT(M_ORIG.close)(&g_tre.file);
     tree_destroy(&M_ORIG, &g_tre);
   }
   state_end();
@@ -822,27 +823,27 @@ static void nb_script(const MemImpl *X) {
        would lose its file name and a later reload would be fatal) */
     int pair_ok = g_live[j] && i != j && !(g_nbname[i] && !g_nbname[j]);
     if (!g_live[i]) {
-      X->ctor(a); g_live[i] = 1;
+      NAT(X->ctor)(a); g_live[i] = 1;
       if (g_nbname[i]) { a->bits |= 2; str_ncpy(g_nb[i].name, g_nbname[i], 80); }
     } else switch (op) {
-      case 0: X->dtor(a); g_live[i] = 0; break;
+      case 0: NAT(X->dtor)(a); g_live[i] = 0; break;
       case 1: {
-        s32 r = X->alloc(a, size); tr(step << 8 | 1, r);
-        if (r) { u8 *p = X->get_ptr(a); p[0] = (u8)step; p[size - 1] = (u8)(step >> 1); }
+        s32 r = NAT(X->alloc)(a, size); tr(step << 8 | 1, r);
+        if (r) { u8 *p = NAT(X->get_ptr)(a); p[0] = (u8)step; p[size - 1] = (u8)(step >> 1); }
         break;
       }
-      case 2: X->free_(a); break;
-      case 3: { u8 *p = X->get_ptr(a); tr(step << 8 | 3, p ? p[0] | 0x100 : 0); break; }
-      case 4: tr(step << 8 | 4, X->get_size(a)); break;
-      case 5: if (pair_ok) X->move(a, b); break;
-      case 6: if (pair_ok) tr(step << 8 | 6, X->share(a, b) == a); break;
-      case 7: X->release(a); break;
-      case 8: if (g_nbname[i]) tr(step << 8 | 8, X->reload(a, 0)); break;
+      case 2: NAT(X->free_)(a); break;
+      case 3: { u8 *p = NAT(X->get_ptr)(a); tr(step << 8 | 3, p ? p[0] | 0x100 : 0); break; }
+      case 4: tr(step << 8 | 4, NAT(X->get_size)(a)); break;
+      case 5: if (pair_ok) NAT(X->move)(a, b); break;
+      case 6: if (pair_ok) tr(step << 8 | 6, NAT(X->share)(a, b) == a); break;
+      case 7: NAT(X->release)(a); break;
+      case 8: if (g_nbname[i]) tr(step << 8 | 8, NAT(X->reload)(a, 0)); break;
       default: break;
     }
     nb_snapshot(step);
   }
-  for (int k = 0; k < NB; k++) if (g_live[k]) { X->dtor(&g_nb[k].mb); g_live[k] = 0; }
+  for (int k = 0; k < NB; k++) if (g_live[k]) { NAT(X->dtor)(&g_nb[k].mb); g_live[k] = 0; }
   nb_snapshot(0xffff);
 }
 static int t_memblock(void) {
@@ -882,7 +883,7 @@ static void members_phase(const MemImpl *X, const char *arc) {
   char arcname[80];
   g_np = g_ns = g_nr = 0;
   TreeFile_ctor_orig(&g_tre);
-  s32 o = X->tre_open(&g_tre, arc);
+  s32 o = NAT(X->tre_open)(&g_tre, arc);
   tr(1, o);
   str_ncpy(arcname, g_tre.file.name, 80);
   if (o == 1) {
@@ -897,14 +898,14 @@ static void members_phase(const MemImpl *X, const char *arc) {
       str_ncpy(g_mf.name, nm, 80);
       g_mf.mode = 1;
       g_mf.flags = packed ? 0 : 1;
-      s32 ok = X->open_child(&g_tre, &g_mf);
+      s32 ok = NAT(X->open_child)(&g_tre, &g_mf);
       tr(0x100 | packed, ok);
       if (ok == 1) {
         tr(0x110, g_mf.size); tr(0x111, g_mf.flags);
         u32 h = 0x811c9dc5u, total = 0;
         for (int guard = 0; guard < 10000; guard++) {
           u32 k = 1 + rnd() % ((rnd() & 1) ? 0x7fff : 0x200);
-          u32 r = X->read(&g_mf, g_rbuf, k);
+          u32 r = NAT(X->read)(&g_mf, g_rbuf, k);
           h = fnv_add(h, g_rbuf, r); total += r;
           if (!r) break;
         }
@@ -913,30 +914,30 @@ static void members_phase(const MemImpl *X, const char *arc) {
            game's IFF reader sets pos directly, as here) */
         for (int s = 0; s < 4 && g_mf.size > 0; s++) {
           s32 at = rnd() % g_mf.size;
-          if (packed) g_mf.pos = at; else X->seek(&g_mf, at);
-          u32 r = X->read(&g_mf, g_rbuf, 1 + rnd() % 0x1800);
+          if (packed) g_mf.pos = at; else NAT(X->seek)(&g_mf, at);
+          u32 r = NAT(X->read)(&g_mf, g_rbuf, 1 + rnd() % 0x1800);
           tr(0x130, r); tr(0x131, fnv(g_rbuf, r));
         }
-        X->close(&g_mf);
+        NAT(X->close)(&g_mf);
       }
       tr(0x140, g_FileCacheBytes - bytes0); tr(0x141, ring_len(g_FileCacheList)); tr(0x142, memlist_len());
       if (packed && ok == 1 && g_nr < 3) {
         g_nr++;
-        X->ctor(&g_rb.mb);
+        NAT(X->ctor)(&g_rb.mb);
         g_rb.mb.bits |= 2;
         str_ncpy(g_rb.name, nm, 80);
-        tr(0x150, X->reload(&g_rb.mb, 0));
-        u32 sz = X->get_size(&g_rb.mb);
-        u8 *p = X->get_ptr(&g_rb.mb);
+        tr(0x150, NAT(X->reload)(&g_rb.mb, 0));
+        u32 sz = NAT(X->get_size)(&g_rb.mb);
+        u8 *p = NAT(X->get_ptr)(&g_rb.mb);
         tr(0x151, sz); tr(0x152, p ? fnv(p, sz) : 0); tr(0x153, str_cmp(g_rb.name, nm)); tr(0x154, g_rb.mb.bits & 3);
-        X->dtor(&g_rb.mb);
+        NAT(X->dtor)(&g_rb.mb);
         tr(0x155, g_FileCacheBytes - bytes0); tr(0x156, ring_len(g_FileCacheList)); tr(0x157, memlist_len());
       }
     }
   }
-  X->close(&g_tre.file);
+  NAT(X->close)(&g_tre.file);
   tree_destroy(X, &g_tre);
-  X->cache_remove(arcname);
+  NAT(X->cache_remove)(arcname);
   tr(0x160, g_FileCacheBytes - bytes0); tr(0x161, ring_len(g_FileCacheList)); tr(0x162, memlist_len());
 }
 static int t_members(void) {
@@ -957,3 +958,6 @@ static int t_members(void) {
 static int t_begin(void) { g_head0 = g_MemBlockList; return 0; }
 const Test mem_tests[] = {{"mem state", t_begin}, {"LZW/RefPack decoders", t_decode},
                           {"MemBlock handles", t_memblock}, {"members through the cache", t_members}, {0}};
+#else
+const Test mem_tests[] = {{0}};
+#endif

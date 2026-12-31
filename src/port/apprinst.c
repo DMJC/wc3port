@@ -12,8 +12,8 @@
 #define U16(p, o) (*(u16 *)((u8 *)(p) + (o)))
 #define S16(p, o) (*(s16 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(p) (*(void ***)(p))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(p) (*(void *P32 *P32 *)(p))
 
 #define VIEW_W GLOBAL(0x004b354c, s16)
 #define VIEW_H GLOBAL(0x004b354e, s16)
@@ -32,7 +32,7 @@
 #define g_ObjCamPos (&GLOBAL(0x004b3618, s32))
 #define g_ObjOrient (&GLOBAL(0x004b3624, s32))
 #define HAZE_FAR GLOBAL(0x004b36b0, s32)
-#define g_RenderList GLOBAL(0x004a5a48, u8 *)
+#define g_RenderList GLOBAL(0x004a5a48, u8 *P32)
 #define g_ApprFlag3c88 GLOBAL(0x004a3c88, u8)
 #define g_ObjBeyondNear GLOBAL(0x004a7f98, u8)
 #define g_GroupPerObject GLOBAL(0x004a7f94, u8)
@@ -154,7 +154,7 @@ static void mesh_draw(u8 *inst, int kind) {
   for (; n > 0; n--, list++) {
     u8 *f = faces + *list;
     if (I32(inst, 0x10)) ((FaceShade)VT(f)[0x34 / 4])(f, I32(inst, 0x10));
-    void **vt = VT(f);
+    void *P32 *vt = VT(f);
     if (!((FaceBool)vt[0x14 / 4])(f)) continue;
     ((FaceVoid)vt[0x8 / 4])(f);
     u8 *item;
@@ -199,7 +199,7 @@ void __thiscall AftbApprInst_DrawLod(u8 *inst, s32 lod) {
   g_ObjBeyondNear = 1;
   for (; n > 0; n--, list++) {
     u8 *f = faces + *list;
-    void **vt = VT(f);
+    void *P32 *vt = VT(f);
     if (!((FaceBool)vt[0x14 / 4])(f)) continue;
     ((FaceVoid)vt[0x8 / 4])(f);
     ((FaceVoid)vt[0x20 / 4])(f);
@@ -412,6 +412,7 @@ const Hook apprinst_hooks[] = {
   {0x00406700, (void *)FlatAppr_TypeObject, "FUN_00406700"}, {0x00428150, (void *)FlatAppr_TypeObject, "FUN_00428150"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- tests (early) */
 #include "trace.h"
 static s32 fr(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
@@ -578,3 +579,6 @@ static int t_apprm(void) {
   return bad;
 }
 const Test apprinst_tests[] = {{"DfltApprInst_Draw", t_dflt}, {"appearance methods", t_apprm}, {0}};
+#else
+const Test apprinst_tests[] = {{0}};
+#endif

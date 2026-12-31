@@ -10,8 +10,8 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(o, off, T) ((T)((*(void ***)(o))[(off) / 4]))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(o, off, T) ((T)((*(void *P32 *P32 *)(o))[(off) / 4]))
 
 #define Instrument_ctor ORIG(0x004210c0, u8 *(__thiscall *)(u8 *, u8 *, u8 *, u32))
 #define Matrix3_ctor ORIG(0x0046e0c0, void(__fastcall *)(u8 *))
@@ -23,12 +23,12 @@
 #define Surface_PutPixel ORIG(0x00470a28, void(__cdecl *)(u8 *, s32, s32, u32))
 #define Shape_Draw ORIG(0x00471714, void(__cdecl *)(u8 *, u8 *, s32, s32, s32))
 #define NavRoute_GetSpotPosition ORIG(0x00469270, u8(__thiscall *)(u8 *, s32 *))
-#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 **))
+#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 *P32 *))
 #define Radar_Setup ((void(__thiscall *)(u8 *, u8 *))0x00403530)   /* empty */
 
-#define g_Screen GLOBAL(0x0049f97c, u8 *)
+#define g_Screen GLOBAL(0x0049f97c, u8 *P32)
 #define g_RadarScale ((const s32 *)0x0049f620)
-#define g_Mission GLOBAL(0x004a41ac, u8 *)
+#define g_Mission GLOBAL(0x004a41ac, u8 *P32)
 #define g_Objects ((u8 *)0x004b2540)
 #define g_ViewMatrix ((const void *)0x004b3568)
 
@@ -91,7 +91,7 @@ void __fastcall Radar_Draw(u8 *r) {
   Matrix3_Copy(r + 0x68, g_ViewMatrix);
   u8 *pos = PTR(PTR(r, 4), 0x50) + 0x28;
   I32(r, 0x5c) = I32(pos, 0); I32(r, 0x60) = I32(pos, 4); I32(r, 0x64) = I32(pos, 8);
-  u8 *it = 0;
+  u8 *P32 it = 0;
   for (;;) {
     if (it && PTR(it, 0x10)) it = PTR(it, 0x10);
     else if (!ObjectList_Next(g_Objects, &it)) return;
@@ -117,6 +117,7 @@ const Hook radar_hooks[] = {
   {0, 0, 0}
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: a radar on a fake cockpit with a pool of objects */
 static u8 g_rd_ar[0x800];
 enum { RD_R = 0, RD_C = 0x90, RD_SHIP = 0x150, RD_WS = 0x1d0, RD_MIS = 0x250, RD_POOL = 0x300 };   /* 6 objects of 0xd8 */
@@ -131,7 +132,7 @@ static s32 rd_ang(u32 ecx, const u32 *a) { s32 *v = (s32 *)ecx; *(s32 *)a[0] = r
 static s32 rd_len(u32 ecx, const u32 *a) { return (a[0] ^ a[1]) & 4 ? 0x1388000 - 0x80 + (s32)(a[2] & 0xff) : (s32)((a[0] ^ a[1] ^ a[2]) & 0x3ffffff); }   /* often at the range edge */
 static s32 rd_next(u32 ecx, const u32 *a) {
   if (g_rd_nx++ >= 6 || !rds(40 + g_rd_nx, 0, 5)) return 0;
-  *(u8 **)a[0] = g_rd_ar + RD_POOL + 0xd8 * rds(50 + g_rd_nx, 0, 5);
+  *(u8 *P32 *)a[0] = g_rd_ar + RD_POOL + 0xd8 * rds(50 + g_rd_nx, 0, 5);
   return 1;
 }
 static s32 rd_valid(u32 ecx, const u32 *a) { return rds(60 + (ecx & 0xfff), 0, 3) != 0; }
@@ -172,7 +173,7 @@ static int t_radar(void) {
     for (u32 i = 0; i < sizeof g_rd_ar; i++) save[i] = g_rd_ar[i];
     for (int s = 0; s < 2; s++) {
       for (u32 i = 0; i < sizeof g_rd_ar; i++) g_rd_ar[i] = save[i];
-      GLOBAL(0x49f97c, u32) = 0x00ab1000; GLOBAL(0x4a41ac, u8 *) = g_rd_ar + RD_MIS;
+      GLOBAL(0x49f97c, u32) = 0x00ab1000; GLOBAL(0x4a41ac, u8 *P32) = g_rd_ar + RD_MIS;
       g_rd_seen = 0; g_rd_k = seed; g_rd_nx = 0;
       void *fn = s ? hk->fn : (void *)x;
       trace_begin(defs, ND);
@@ -197,3 +198,6 @@ static int t_radar(void) {
   return bad;
 }
 const Test radar_tests[] = {{"radar", t_radar}, {0}};
+#else
+const Test radar_tests[] = {{0}};
+#endif

@@ -20,8 +20,8 @@
 #define I16(p, o) (*(s16 *)((u8 *)(p) + (o)))
 #define U16(p, o) (*(u16 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(o, off, T) ((T)((*(void ***)(o))[(off) / 4]))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(o, off, T) ((T)((*(void *P32 *P32 *)(o))[(off) / 4]))
 typedef struct __attribute__((packed)) { s32 v; } Unal;
 #define RD(p, o) (((const Unal *)((p) + (o)))->v)
 
@@ -63,9 +63,9 @@ typedef struct __attribute__((packed)) { s32 v; } Unal;
 
 #define g_Objects ((u8 *)0x004b2540)
 #define g_CamMgr ((u8 *)0x004b1830)
-#define g_CurCamera GLOBAL(0x004b1840, u8 *)
+#define g_CurCamera GLOBAL(0x004b1840, u8 *P32)
 #define g_RestoreView GLOBAL(0x004b183c, u16)
-#define g_Screen GLOBAL(0x0049f97c, u8 *)
+#define g_Screen GLOBAL(0x0049f97c, u8 *P32)
 #define g_ReloadArg GLOBAL(0x004a09d8, s32)
 #define g_FrameTime GLOBAL(0x004ab280, s32)
 #define g_FrameTime2 GLOBAL(0x004ab1fc, s32)
@@ -139,7 +139,7 @@ s32 __thiscall AutoCamera_Reload(u8 *c, s32 unused) {
 u16 __fastcall AutoCamera_GetViewId(u8 *c) { (void)c; return 0xc; }
 /* 00467520 */
 u8 __fastcall AutoCamera_Activate(u8 *c) {
-  void **vt = *(void ***)c;
+  void *P32 *vt = *(void *P32 *P32 *)c;
   ((void(__thiscall *)(u8 *, s32))vt[9])(c, g_ReloadArg);
   g_AutoCamOn = 1;
   AutoCamera_ResetScript(c);
@@ -403,6 +403,7 @@ const Hook autocam_hooks[] = {
   {0}};
 
 #include "trace.h"
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: one camera running random scripts against three objects;
    allocation, files, names and camera hooks are traced */
 static u8 g_ac_cam[0x160], g_ac_obj[3][0x80], g_ac_scr[0x100], g_ac_heap[0x100], g_ac_iff[0xa0], g_ac_cur[2][0x80], g_ac_src[0x80];
@@ -556,3 +557,6 @@ static int t_autocam(void) {
   return bad;
 }
 const Test autocam_tests[] = {{"auto camera", t_autocam}, {0}};
+#else
+const Test autocam_tests[] = {{0}};
+#endif

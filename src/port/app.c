@@ -15,23 +15,23 @@ void __cdecl App_MakeRasterCodeWritable(void) {
 
 /* ---- imports, called through their slots as the original does (so a
    test can trade a slot for a trace thunk) */
-#define u_LoadStringA (*(u32(__stdcall **)(u32, u32, char *, u32))0x004b5428)
-#define k_InitializeCriticalSection (*(void(__stdcall **)(void *))0x004b535c)
-#define k_GetCurrentProcess (*(u32(__stdcall **)(void))0x004b53c8)
-#define k_SetPriorityClass (*(u32(__stdcall **)(u32, u32))0x004b53cc)
-#define u_LoadIconA (*(u32(__stdcall **)(u32, u32))0x004b5470)
-#define u_LoadCursorA (*(u32(__stdcall **)(u32, u32))0x004b5434)
-#define g_GetStockObject (*(u32(__stdcall **)(u32))0x004b52f4)
-#define u_RegisterClassA (*(u32(__stdcall **)(const u32 *))0x004b5474)
-#define u_LoadAcceleratorsA (*(u32(__stdcall **)(u32, u32))0x004b544c)
-#define u_GetSystemMetrics (*(s32(__stdcall **)(u32))0x004b5430)
-#define u_CreateWindowExA (*(u32(__stdcall **)(u32, const char *, const char *, u32, u32, u32, s32, s32, u32, u32, u32, u32))0x004b5448)
-#define k_QueryPerformanceFrequency (*(u32(__stdcall **)(void *))0x004b5360)
-#define g_CreatePalette (*(u32(__stdcall **)(void *))0x004b52f0)
-#define u_ShowWindow (*(u32(__stdcall **)(u32, u32))0x004b5444)
-#define u_SendMessageA (*(u32(__stdcall **)(u32, u32, u32, u32))0x004b5440)
-#define u_ShowCursor (*(s32(__stdcall **)(u32))0x004b543c)
-#define u_MessageBoxA (*(s32(__stdcall **)(u32, const char *, const char *, u32))0x004b549c)
+#define u_LoadStringA NAT(*(u32(__stdcall *P32 *)(u32, u32, char *, u32))0x004b5428)
+#define k_InitializeCriticalSection NAT(*(void(__stdcall *P32 *)(void *))0x004b535c)
+#define k_GetCurrentProcess NAT(*(u32(__stdcall *P32 *)(void))0x004b53c8)
+#define k_SetPriorityClass NAT(*(u32(__stdcall *P32 *)(u32, u32))0x004b53cc)
+#define u_LoadIconA NAT(*(u32(__stdcall *P32 *)(u32, u32))0x004b5470)
+#define u_LoadCursorA NAT(*(u32(__stdcall *P32 *)(u32, u32))0x004b5434)
+#define g_GetStockObject NAT(*(u32(__stdcall *P32 *)(u32))0x004b52f4)
+#define u_RegisterClassA NAT(*(u32(__stdcall *P32 *)(const u32 *))0x004b5474)
+#define u_LoadAcceleratorsA NAT(*(u32(__stdcall *P32 *)(u32, u32))0x004b544c)
+#define u_GetSystemMetrics NAT(*(s32(__stdcall *P32 *)(u32))0x004b5430)
+#define u_CreateWindowExA NAT(*(u32(__stdcall *P32 *)(u32, const char *, const char *, u32, u32, u32, s32, s32, u32, u32, u32, u32))0x004b5448)
+#define k_QueryPerformanceFrequency NAT(*(u32(__stdcall *P32 *)(void *))0x004b5360)
+#define g_CreatePalette NAT(*(u32(__stdcall *P32 *)(void *))0x004b52f0)
+#define u_ShowWindow NAT(*(u32(__stdcall *P32 *)(u32, u32))0x004b5444)
+#define u_SendMessageA NAT(*(u32(__stdcall *P32 *)(u32, u32, u32, u32))0x004b5440)
+#define u_ShowCursor NAT(*(s32(__stdcall *P32 *)(u32))0x004b543c)
+#define u_MessageBoxA NAT(*(s32(__stdcall *P32 *)(u32, const char *, const char *, u32))0x004b549c)
 
 #define B8(a) (*(u8 *)(a))
 #define D32(a) (*(u32 *)(a))
@@ -180,4 +180,8 @@ const Hook app_error_hooks[] = {
   {0x004840a0, (void *)File_ReportError, "File_ReportError"},
   {0}
 };
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 #include "app_test.h"
+#else
+const Test app_tests[] = {{0}};
+#endif

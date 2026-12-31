@@ -10,11 +10,11 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U16(p, o) (*(u16 *)((u8 *)(p) + (o)))
-#define P(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define P(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 
 #define SRC_PTR ((const char *)0x004a4b84)
-#define SCREEN GLOBAL(0x0049f97c, u8 *)
-#define POINTER GLOBAL(0x004b19a4, u8 *)
+#define SCREEN GLOBAL(0x0049f97c, u8 *P32)
+#define POINTER GLOBAL(0x004b19a4, u8 *P32)
 
 #define FatalError ORIG(0x004702b0, void(__cdecl *)(const char *, ...))
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
@@ -37,7 +37,7 @@
 #define Shape_Draw ORIG(0x00471714, void(__cdecl *)(u8 *, u8 *, s32, s32, s32))
 #define Surface_Blit ORIG(0x00473687, void(__cdecl *)(u8 *, s32, s32, u8 *, s32, s32, s32))
 #define X_SetFrame ORIG(0x00458d00, void(__thiscall *)(u8 *, s32))
-#define VSETPOS(p) ((void(__thiscall *)(u8 *, u32, u32, u32, u32))(*(void ***)(p))[0x14 / 4])
+#define VSETPOS(p) ((void(__thiscall *)(u8 *, u32, u32, u32, u32))(*(void *P32 *P32 *)(p))[0x14 / 4])
 
 /* 00458960: (f the file at the pointer's form) */
 u8 *__thiscall Pointer_ctor(u8 *p, u8 *f, u32 form) {
@@ -157,7 +157,7 @@ void __thiscall Pointer_MoveTo(u8 *p, u32 x, u32 y) {
   U16(p, 6) = U16(p, 0x16);
   U16(p, 0x14) = (u16)x;
   U16(p, 0x16) = (u16)y;
-  if (p[8]) ((void(__fastcall *)(u8 *))(*(void ***)p)[0x10 / 4])(p);
+  if (p[8]) ((void(__fastcall *)(u8 *))(*(void *P32 *P32 *)p)[0x10 / 4])(p);
 }
 /* 00458e00 (vtable +0x10): the saved pixels back */
 void __fastcall Pointer_Erase(u8 *p) {
@@ -204,6 +204,7 @@ const Hook pointer_hooks[] = {
   {0x00458ef0, (void *)Pointer_SetPos, "Pointer_SetPos"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: every hook against the original on the same random state */
 static u32 g_pt_seed, g_pt_fold;
 static u8 g_pt_p[0x60], g_pt_f[0xa0], g_pt_scr[0x14], g_pt_pool[3][0x40], g_pt_other[0x20];
@@ -262,7 +263,7 @@ static int t_pointer(void) {
     for (int s = 0; s < 2; s++) {
       g_pt_seed = seed; g_pt_fold = 0; g_pt_np = 0;
       for (int i = 0; i < 0x60; i += 4) *(u32 *)(g_pt_p + i) = pt_rand() & 1 ? (u32)pt_r(-1, 300) : pt_word();
-      *(u32 **)g_pt_p = g_pt_vt;
+      *(u32 *P32 *)g_pt_p = g_pt_vt;
       I32(g_pt_p, 0x34) = pt_rand() & 1; g_pt_p[8] = (u8)(pt_rand() & 1);
       I32(g_pt_p, 0x30) = pt_r(-1, 12); I32(g_pt_p, 0x20) = pt_r(0, 3);
       I32(g_pt_p, 0x24) = pt_r(0, 0x10000); I32(g_pt_p, 0x28) = pt_rand() & 3 ? pt_r(0, 0x10000) : (s32)pt_word();
@@ -270,7 +271,7 @@ static int t_pointer(void) {
       I32(g_pt_f, 0x90) = pt_r(0, 0x40); I32(g_pt_f, 0x94) = pt_r(0, 999);
       for (int k = 0; k < 3; k++) for (int i = 0; i < 0x40; i += 4) *(u32 *)(g_pt_pool[k] + i) = pt_word();
       for (int i = 0; i < 0x20; i += 4) *(u32 *)(g_pt_other + i) = pt_word();
-      *(u32 **)g_pt_other = g_pt_vt;
+      *(u32 *P32 *)g_pt_other = g_pt_vt;
       I32(g_pt_scr, 4) = pt_r(-2, 10); I32(g_pt_scr, 8) = pt_r(-2, 10); I32(g_pt_scr, 0xc) = pt_rand() % 8 ? pt_r(200, 660) : pt_r(-25, 9); I32(g_pt_scr, 0x10) = pt_rand() % 8 ? pt_r(100, 500) : pt_r(-25, 9);   /* (some inverted: the halving is signed) */
       SCREEN = g_pt_scr;
       POINTER = pt_rand() & 1 ? g_pt_p : g_pt_other;
@@ -300,3 +301,6 @@ static int t_pointer(void) {
   return bad;
 }
 const Test pointer_tests[] = {{"pointer", t_pointer}, {0}};
+#else
+const Test pointer_tests[] = {{0}};
+#endif

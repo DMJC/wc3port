@@ -33,6 +33,7 @@ typedef struct {
   int kind;
   int fd;
   pthread_t th;
+  void *stack; int stack_slot;   /* a thread's (g_stacks: reused once joined) */
   DIR *dir;
   char dirpath[1024], pattern[256];
 } Handle;
@@ -194,7 +195,25 @@ static void *thread_main(void *p) {
   free(p);
   sa_fpu_init();
   pthread_setcanceltype(PTHREAD_CANCEL_ASYNCHRONOUS, 0);
-  return (void *)(u32)s.fn(s.arg);
+  return (void *)(unsigned long)s.fn(s.arg);
+}
+/* the game's threads run on stacks the game can point at; a closed
+   thread's stack is reused once the thread has been joined */
+typedef struct { void *p; unsigned long n; pthread_t th; int state; } Stack;   /* state 0 free, 1 in use, 2 closed (to join) */
+static Stack g_stacks[64];
+static void *stack_get(unsigned long n, int *slot) {
+  pthread_mutex_lock(&g_hlock);
+  for (int i = 0; i < 64; i++)
+    if (g_stacks[i].state == 2 && pthread_tryjoin_np(g_stacks[i].th, 0) == 0) g_stacks[i].state = 0;
+  int k = -1;
+  for (int i = 0; i < 64 && k < 0; i++) if (g_stacks[i].state == 0 && g_stacks[i].p && g_stacks[i].n >= n) k = i;
+  for (int i = 0; i < 64 && k < 0; i++) if (!g_stacks[i].p) k = i;
+  if (k < 0) { pthread_mutex_unlock(&g_hlock); return 0; }
+  if (!g_stacks[k].p) { g_stacks[k].p = sa_low_map(n); g_stacks[k].n = n; }
+  g_stacks[k].state = 1;
+  pthread_mutex_unlock(&g_hlock);
+  *slot = k;
+  return g_stacks[k].p;
 }
 SA_WINAPI HANDLE k_CreateThread(void *sec, DWORD stack, u32(__stdcall *fn)(void *), void *arg, DWORD flags, DWORD *id) {
   ThreadStart *s = malloc(sizeof *s);
@@ -203,8 +222,13 @@ SA_WINAPI HANDLE k_CreateThread(void *sec, DWORD stack, u32(__stdcall *fn)(void 
   Handle *t = h_get(h, H_THREAD);
   pthread_attr_t at;
   pthread_attr_init(&at);
-  pthread_attr_setstacksize(&at, stack > 0x100000 ? stack : 0x100000);
-  if (pthread_create(&t->th, &at, thread_main, s)) { t->kind = H_FREE; free(s); return 0; }
+  unsigned long ssz = stack > 0x100000 ? (stack + 0xffff) & ~0xffffu : 0x100000;
+  int slot = -1;
+  void *stk = stack_get(ssz, &slot);
+  if (stk) { pthread_attr_setstack(&at, stk, g_stacks[slot].n); t->stack = stk; t->stack_slot = slot; }
+  else pthread_attr_setstacksize(&at, ssz);
+  if (pthread_create(&t->th, &at, thread_main, s)) { t->kind = H_FREE; free(s); if (stk) g_stacks[slot].state = 0; return 0; }
+  if (stk) g_stacks[slot].th = t->th;
   pthread_attr_destroy(&at);
   if (id) *id = (DWORD)(u32)h;
   return h;
@@ -215,13 +239,17 @@ SA_WINAPI BOOL k_TerminateThread(HANDLE h, DWORD code) {
   pthread_cancel(t->th);
   pthread_join(t->th, 0);
   t->th = 0;
+  if (t->stack) { g_stacks[t->stack_slot].state = 0; t->stack = 0; }
   return 1;
 }
 SA_WINAPI BOOL k_CloseHandle(HANDLE h) {
   Handle *p = h_get(h, -1);
   if (!p) return 0;
   if (p->kind == H_FILE) close(p->fd);
-  if (p->kind == H_THREAD && p->th) pthread_detach(p->th);
+  if (p->kind == H_THREAD && p->th) {
+    if (p->stack) g_stacks[p->stack_slot].state = 2;   /* (joined when its stack is next wanted) */
+    else pthread_detach(p->th);
+  } else if (p->kind == H_THREAD && p->stack) g_stacks[p->stack_slot].state = 0;
   if (p->kind == H_FIND) closedir(p->dir);
   p->kind = H_FREE;
   return 1;
@@ -236,10 +264,10 @@ SA_WINAPI void k_InitializeCriticalSection(u32 *cs) {
   pthread_mutexattr_settype(&a, PTHREAD_MUTEX_RECURSIVE);
   pthread_mutex_init(m, &a);
   memset(cs, 0, 24);
-  cs[0] = (u32)m;
+  cs[0] = (u32)(unsigned long)m;   /* (the C heap: below 2 GB in the 64-bit build) */
 }
-SA_WINAPI void k_EnterCriticalSection(u32 *cs) { pthread_mutex_lock((pthread_mutex_t *)cs[0]); }
-SA_WINAPI void k_LeaveCriticalSection(u32 *cs) { pthread_mutex_unlock((pthread_mutex_t *)cs[0]); }
+SA_WINAPI void k_EnterCriticalSection(u32 *cs) { pthread_mutex_lock((pthread_mutex_t *)(unsigned long)cs[0]); }
+SA_WINAPI void k_LeaveCriticalSection(u32 *cs) { pthread_mutex_unlock((pthread_mutex_t *)(unsigned long)cs[0]); }
 /* the single-instance mutex: never already there */
 SA_WINAPI HANDLE k_CreateMutexA(void *sec, BOOL own, const char *name) { t_lasterr = 0; return h_new(H_MUTEX); }
 SA_WINAPI DWORD k_GetLastError(void) { return t_lasterr; }
@@ -247,7 +275,8 @@ SA_WINAPI DWORD k_GetLastError(void) { return t_lasterr; }
 /* ---- memory */
 SA_WINAPI void *k_VirtualAlloc(void *addr, DWORD size, DWORD type, DWORD prot) {
   if (addr && !(type & 0x2000)) return addr;   /* a commit inside a reservation made here */
-  void *p = mmap(addr, size, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS | (addr ? MAP_FIXED_NOREPLACE : 0), -1, 0);
+  if (!addr) return sa_low_map(size);
+  void *p = mmap(addr, size, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
   return p == MAP_FAILED ? 0 : p;
 }
 SA_WINAPI BOOL k_VirtualFree(void *addr, DWORD size, DWORD type) { return type == 0x8000 ? 1 : 1; }   /* (kept: the game frees only at exit) */

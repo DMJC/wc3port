@@ -17,14 +17,14 @@ typedef u8(__cdecl *ChanFn)(u8 *, u8 *, s32);
 #define Mission_CountActiveEnemies ORIG(0x00450c20, s32(__cdecl *)(void))
 #define Mission_RunSceneEndProgram ORIG(0x00452e80, u8(__fastcall *)(u8 *))
 #define Player_HullPercent ORIG(0x00452ee0, s32(__fastcall *)(u8 *))
-#define k_Sleep (*(void(__stdcall **)(u32))0x004b5310)
+#define k_Sleep NAT(*(void(__stdcall *P32 *)(u32))0x004b5310)
 
 #define g_SoundOn GLOBAL(0x004a3a48, u8)
-#define g_Music GLOBAL(0x004a3a74, u8 *)
+#define g_Music GLOBAL(0x004a3a74, u8 *P32)
 #define g_ChanCount GLOBAL(0x004b0970, s32)
 #define g_ChanVolume GLOBAL(0x004b096c, s32)
 #define g_MusicVolume GLOBAL(0x004a3a8c, s32)
-#define g_Mission GLOBAL(0x004a41ac, u8 *)
+#define g_Mission GLOBAL(0x004a41ac, u8 *P32)
 
 #define CB_STOP ((void *)0x00439100)
 #define CB_STOPLOOP ((void *)0x00439160)
@@ -52,19 +52,19 @@ u8 __cdecl SndCb_Volume(u8 *ch, u8 *rec, s32 id) { if (match(rec, id)) SoundChan
 
 /* 004390c0: one channel when given (and playing the id), else every
    channel playing it */
-void __stdcall Sound_StopChannel(s32 id, u8 *ch) {
+void __stdcall Sound_StopChannel(THIS_(void *this_unused) s32 id, u8 *ch) {
   if (!g_SoundOn) return;
-  if (ch != (u8 *)-1 && ch) { if (I32(ch, 0) == id) SoundChannel_Stop(ch); return; }
+  if ((u32)(unsigned long)ch != 0xffffffffu && ch) {   /* (-1 may come as a 32-bit int) */ if (I32(ch, 0) == id) SoundChannel_Stop(ch); return; }
   SoundChannels_ForEach(CB_STOP, id);
 }
 /* 00439120 */
 void __cdecl Sound_StopEvery(void) { if (g_SoundOn) SoundChannels_ForEach(CB_STOP, 0); }
 /* 00439140 */
-void __stdcall Sound_StopAll(s32 id) { if (g_SoundOn) SoundChannels_ForEach(CB_STOPLOOP, id); }
+void __stdcall Sound_StopAll(THIS_(void *this_unused) s32 id) { if (g_SoundOn) SoundChannels_ForEach(CB_STOPLOOP, id); }
 /* 00439190 */
 u8 __cdecl Music_IsActive(void) { return !(I32(g_Music, 0xc) < 0 && I32(g_Music, 4) < 0); }
 /* 004391b0 */
-u8 __stdcall Sound_IsPlaying(s32 id) {
+u8 __stdcall Sound_IsPlaying(THIS_(void *this_unused) s32 id) {
   g_ChanCount = 0;
   if (g_SoundOn) SoundChannels_ForEach(CB_COUNT, id);
   return g_ChanCount != 0;
@@ -95,13 +95,13 @@ static s32 db(s32 vol) {
   return (v - 0x8000) / 16;
 }
 /* 004392d0 */
-void __stdcall Sound_SetChannelVolume(s32 id, s32 vol) {
+void __stdcall Sound_SetChannelVolume(THIS_(void *this_unused) s32 id, s32 vol) {
   if (!g_SoundOn) return;
   g_ChanVolume = db(vol);
   SoundChannels_ForEach(CB_VOLUME, id);
 }
 /* 00439370 */
-void __stdcall Music_SetVolume(s32 vol) {
+void __stdcall Music_SetVolume(THIS_(void *this_unused) s32 vol) {
   if (!g_Music) return;
   g_MusicVolume = vol;
   s32 v = (((vol << 8) / 10) << 15) >> 8;
@@ -122,7 +122,7 @@ void __fastcall WaveStream_StopAll(u8 *o) {
 /* 00439440: a gameflow tune (0-6), stop (7, 9, 10) or back to the base
    tune (8, 11, 12, when nothing is requested); a new tune is waited for
    until the thread plays it */
-void __stdcall Music_Request(u32 kind) {
+void __stdcall Music_Request(THIS_(void *this_unused) u32 kind) {
   u8 *m = g_Music;
   if (!m) return;
   s32 t;
@@ -229,6 +229,7 @@ const Hook sndctl_hooks[] = {
   {0x00439810, (void *)Music_IsPlaying, "Music_IsPlaying"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: the globals and a music record (in an arena) per case; the
    channel calls and mission queries stubbed */
 static u8 g_sc_ar[0x100] __attribute__((aligned(16)));
@@ -321,3 +322,6 @@ static int t_sndctl(void) {
   return bad;
 }
 const Test sndctl_tests[] = {{"sound control", t_sndctl}, {0}};
+#else
+const Test sndctl_tests[] = {{0}};
+#endif

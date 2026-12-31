@@ -8,8 +8,8 @@
 #define I16(p, o) (*(s16 *)((u8 *)(p) + (o)))
 #define U16(p, o) (*(u16 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VTF(o, T) ((T)((*(void ***)o)[0]))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VTF(o, T) ((T)((*(void *P32 *P32 *)o)[0]))
 s32 __cdecl FixedMul(s32 a, s32 b);
 s32 __cdecl FixedDiv(s32 a, s32 b);
 s32 *__cdecl Vec3_MulMatrix(s32 *v, const s32 *m);
@@ -17,7 +17,7 @@ s32 *__cdecl Vec3_MulMatrixT(s32 *v, const s32 *m);
 s32 *__cdecl Vec3_DotTo(s32 *out, const s32 *a, const s32 *b);
 u8 __thiscall Vec3_ShiftUpToRange(s32 *v, s32 limit, u32 step);
 s32 *__thiscall Vec3_Length(const s32 *v, s32 *out);
-#define g_VertexCache GLOBAL(0x004b35e4, u8 *)
+#define g_VertexCache GLOBAL(0x004b35e4, u8 *P32)
 #define g_HitPoint ((s32 *)0x004b18c8)
 #define FAR 0xfffffa
 
@@ -124,13 +124,13 @@ static s32 nearest_vertex(u8 *self, const s32 *p) {
 static void hit_finish(u8 *self, u8 *shot, u8 *hit, s32 *energy, s32 *p) {
   u8 *obj = PTR(self, 8);
   s32 t[3], a[3], b[3];
-  s32 *r = ((s32 *(__thiscall *)(u8 *, s32 *))(*(void ***)shot)[0x20 / 4])(shot, t);
+  s32 *r = ((s32 *(__thiscall *)(u8 *, s32 *))(*(void *P32 *P32 *)shot)[0x20 / 4])(shot, t);
   a[0] = r[0]; a[1] = r[1]; a[2] = r[2];
-  r = ((s32 *(__thiscall *)(u8 *, s32 *))(*(void ***)obj)[0x20 / 4])(obj, t);
+  r = ((s32 *(__thiscall *)(u8 *, s32 *))(*(void *P32 *P32 *)obj)[0x20 / 4])(obj, t);
   b[0] = r[0]; b[1] = r[1]; b[2] = r[2];
   a[0] -= b[0]; a[1] -= b[1]; a[2] -= b[2];
   Vec3_Normalize(a);
-  void **vt = *(void ***)hit;
+  void *P32 *vt = *(void *P32 *P32 *)hit;
   s32 dot = ((s32(__thiscall *)(u8 *, s32 *))vt[0x48 / 4])(hit, a);
   if (dot < 0) dot = -dot;
   if (*energy) *energy = FixedMul(dot, (U8(PTR(hit, 4), 0xf) + 100) << 8);
@@ -140,7 +140,7 @@ static void hit_finish(u8 *self, u8 *shot, u8 *hit, s32 *energy, s32 *p) {
   Vec3_MulMatrixT(g_HitPoint, (const s32 *)(obj + 0x34));
   for (int k = 0; k < 3; k++) g_HitPoint[k] += I32(obj, 0x28 + 4 * k);
 }
-#define FACE_VT(f, o, T) ((T)((*(void ***)(f))[(o) / 4]))
+#define FACE_VT(f, o, T) ((T)((*(void *P32 *P32 *)(f))[(o) / 4]))
 u8 __thiscall PolyApprInst_HitTest(u8 *self, u8 *shot, s32 *energy, s32 *normal, s32 *depth) {
   s32 p[3];
   shot_local(self, shot, p);
@@ -247,6 +247,7 @@ const Hook hit_hooks[] = {
   {0},
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-tests (early) */
 static s32 fr(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
 static s32 rbig(void) { switch (rng_next() & 3) { case 0: return 0; case 1: return fr(-0x100, 0x100); case 2: return fr(-0x10000, 0x10000); default: return (s32)rng_next() >> fr(1, 12); } }
@@ -421,3 +422,6 @@ static int t_hittest(void) { return t_hittest_any(0); }
 static int t_hittest_supr(void) { return t_hittest_any(1); }
 static int t_hittest_sface(void) { return t_hittest_any(2); }
 const Test hit_tests[] = {{"hit vectors", t_hitvec}, {"hit face methods", t_hitface}, {"hit PolyApprInst", t_hittest}, {"hit SuprApprInst", t_hittest_supr}, {"hit SuprFaceApprInst", t_hittest_sface}, {0}};
+#else
+const Test hit_tests[] = {{0}};
+#endif

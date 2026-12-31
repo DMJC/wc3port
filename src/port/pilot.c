@@ -14,7 +14,7 @@
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U32(p, o) (*(u32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define crt_sprintf ORIG(0x00490820, int(__cdecl *)(char *, const char *, ...))
 #define FatalErrorF ORIG(0x004702b0, void(__cdecl *)(const char *, ...))
 #define Mem_Alloc ORIG(0x00480b0b, u8 *(__cdecl *)(u32))
@@ -49,7 +49,7 @@
 #define SOUNDS ((u8 *)0x004ab7a8)
 #define g_ErrBuf ((char *)0x004aa2a8)
 #define g_Difficulty GLOBAL(0x004a9720, s32)
-#define g_RadioText GLOBAL(0x004a335c, u8 *)
+#define g_RadioText GLOBAL(0x004a335c, u8 *P32)
 #define g_RadioTextSize GLOBAL(0x004a3368, u32)
 #define TAG(a, b, c, d) ((u32)(d) << 24 | (u32)(c) << 16 | (u32)(b) << 8 | (u32)(a))
 
@@ -101,7 +101,7 @@ void __thiscall Pilot_LoadAIProfile(u8 *p, u8 *ship) {
     s32 ver = 0;
     if (IffFile_FindChunk(f, TAG('V', 'E', 'R', 'S'), 0)) ver = File_ReadShort(f);
     if (ver != 0x200) { crt_sprintf(g_ErrBuf, (const char *)0x004a3440, f); FatalErrorF(g_ErrBuf); }
-    (*(void(__thiscall **)(u8 *, u8 *))PTR(p, 0))(p, f);
+    NAT(*(void(__thiscall *P32 *)(u8 *, u8 *))PTR(p, 0))(p, f);
   } else { crt_sprintf(g_ErrBuf, (const char *)0x004a3414, f); FatalErrorF(g_ErrBuf); }
   IffFile_dtor(f);
 }
@@ -224,7 +224,7 @@ void __thiscall Pilot_LoadProfile(u8 *p, u8 *iff) {
   FatalErrorF(g_ErrBuf);
 ctl:;
   u8 *c = PTR(PTR(p, 0x5a8), 0x94);
-  (*(void(__thiscall **)(u8 *, u8 *))(PTR(c, 0) + 8))(c, iff);
+  NAT(*(void(__thiscall *P32 *)(u8 *, u8 *))(PTR(c, 0) + 8))(c, iff);
 }
 /* 004339d0: the skill for the difficulty. Levels 1 and 4 derive the
    second from the first skill byte, as in the original */
@@ -247,6 +247,7 @@ const Hook pilot_hooks[] = {
   {0x00433890, (void *)Pilot_LoadProfile, "Pilot_LoadProfile"}, {0x004339d0, (void *)Pilot_ApplySkill, "Pilot_ApplySkill"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test */
 typedef struct {
   u8 pad[0x10], pilot[0x1500], ship[0x100], ctrl[0x10], iff[0xa8], msgset[0x20], sndset[0x20], clipset[0x20], text[0x300], sndarr[0xc20], heap[0x400];
@@ -386,7 +387,7 @@ static int t_pilot(void) {
       PSide *S = &g_ps[s];
       g_psd = s; g_pln[s] = 0; g_ppos[s] = 0;
       for (int i = 0; i < 6; i++) GLOBAL(ga[i], u32) = gval[i];
-      if (s) GLOBAL(0x004a335c, u8 *) = S->heap;
+      if (s) GLOBAL(0x004a335c, u8 *P32) = S->heap;
       u8 *p = S->pilot;
       r[s] = 0;
       switch (op) {
@@ -431,3 +432,6 @@ static int t_pilot(void) {
   return bad;
 }
 const Test pilot_tests[] = {{"pilots", t_pilot}, {0}};
+#else
+const Test pilot_tests[] = {{0}};
+#endif

@@ -7,15 +7,15 @@
 #include "trace.h"
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
-#define P(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(g, o) (*(void ***)(g))[(o) / 4]
+#define P(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(g, o) (*(void *P32 *P32 *)(g))[(o) / 4]
 
 #define SRC_GC ((const char *)0x004a19d0)
-#define SCREEN GLOBAL(0x0049f97c, u8 *)
+#define SCREEN GLOBAL(0x0049f97c, u8 *P32)
 #define SND ((u8 *)0x004a9580)
 #define SND_MUTED GLOBAL(0x0049f280, s32)
 #define SND_VOLUME GLOBAL(0x0049f278, s32)
-#define FONTS GLOBAL(0x004a95d0, u8 *)
+#define FONTS GLOBAL(0x004a95d0, u8 *P32)
 
 #define FatalError ORIG(0x004702b0, void(__cdecl *)(const char *, ...))
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
@@ -263,6 +263,7 @@ const Hook gumplist_hooks[] = {
   {0x00415a00, (void *)KillBoardGump_Draw, "KillBoardGump_Draw"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: every hook against the original on the same random state */
 static u32 g_gl2_seed, g_gl2_fold, g_gl2_ev[8], g_gl2_vt[24];
 static u8 g_gl2_g[0xc8], g_gl2_f[0xa0], g_gl2_fonts[0x20], g_gl2_obj[0x40], g_gl2_parent[4];
@@ -327,7 +328,7 @@ static int t_gumplist(void) {
     for (int s = 0; s < 2; s++) {
       g_gl2_seed = seed; g_gl2_fold = 0;
       for (int i = 0; i < 0xc8; i += 4) *(u32 *)(g_gl2_g + i) = gl2_rand() & 1 ? (u32)gl2_r(-1, 9) : gl2_word();
-      *(u32 **)g_gl2_g = g_gl2_vt;
+      *(u32 *P32 *)g_gl2_g = g_gl2_vt;
       I32(g_gl2_g, 0x94) = gl2_r(0, 100); I32(g_gl2_g, 0xa4) = gl2_r(1, 12);
       I32(g_gl2_g, 0xb0) = gl2_r(0, 30); I32(g_gl2_g, 0xbc) = gl2_rand() & 7 ? gl2_r(1, 12) : 0;
       I32(g_gl2_g, 0xb8) = gl2_r(0, 20); I32(g_gl2_g, 0xb4) = gl2_r(0, 30); I32(g_gl2_g, 0xac) = gl2_r(1, 30);
@@ -370,3 +371,6 @@ static int t_gumplist(void) {
   return bad;
 }
 const Test gumplist_tests[] = {{"list gump", t_gumplist}, {0}};
+#else
+const Test gumplist_tests[] = {{0}};
+#endif

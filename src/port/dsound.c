@@ -13,9 +13,9 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U32(p, o) (*(u32 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 /* COM: stdcall, this first */
-#define COM(o, off, T) ((T)(*(void ***)(o))[(off) / 4])
+#define COM(o, off, T) ((T)(*(void *P32 *P32 *)(o))[(off) / 4])
 typedef s32(__stdcall *Com1)(u8 *);
 typedef s32(__stdcall *Com2)(u8 *, u32);
 typedef s32(__stdcall *Com3)(u8 *, u32, u32);
@@ -28,16 +28,16 @@ typedef s32(__stdcall *Com8)(u8 *, u32, u32, u32, u32, u32, u32, u32);
 #define X_Release ORIG(0x0041e3a0, void(__cdecl *)(u8 *))
 #define X_Start ORIG(0x0041e6d0, u8 *(__cdecl *)(u8 *, const u8 *))
 
-#define g_DS GLOBAL(0x004a2650, u8 *)
-#define g_Primary GLOBAL(0x004a2654, u8 *)
+#define g_DS GLOBAL(0x004a2650, u8 *P32)
+#define g_Primary GLOBAL(0x004a2654, u8 *P32)
 #define g_DSError GLOBAL(0x004a2658, s32)
-typedef s32(__stdcall *DSCreateFn)(u32, u8 **, u32);
-#define g_DSCreate GLOBAL(0x004a265c, DSCreateFn)
+typedef s32(__stdcall *DSCreateFn)(u32, u8 *P32 *, u32);
+#define g_DSCreate GLOBAL(0x004a265c, DSCreateFn P32)
 #define g_DSModule GLOBAL(0x004a2660, u32)
-#define k_LoadLibraryA_ (*(u32(__stdcall **)(const char *))0x004b5338)
-#define k_GetModuleHandleA (*(u32(__stdcall **)(const char *))0x004b5368)
-#define k_GetProcAddress (*(void *(__stdcall **)(u32, const char *))0x004b536c)
-#define k_FreeLibrary (*(s32(__stdcall **)(u32))0x004b533c)
+#define k_LoadLibraryA_ NAT(*(u32(__stdcall *P32 *)(const char *))0x004b5338)
+#define k_GetModuleHandleA NAT(*(u32(__stdcall *P32 *)(const char *))0x004b5368)
+#define k_GetProcAddress NAT(*(void *(__stdcall *P32 *)(u32, const char *))0x004b536c)
+#define k_FreeLibrary NAT(*(s32(__stdcall *P32 *)(u32))0x004b533c)
 #define CH0 ((u8 *)0x004aad08)
 #define CHEND ((u8 *)0x004ab108)
 
@@ -52,7 +52,7 @@ u8 *__cdecl DSound_GetPrimaryBuffer(void) { return g_Primary; }
 u8 __cdecl DSound_Init(u32 hwnd) {
   if (!g_DSCreate && !X_LoadDirectSound()) return 0;
   if (g_DS) { g_DSError = 2; return 0; }
-  if (!g_DSCreate(0, &g_DS, 0)) {
+  if (!NAT(g_DSCreate)(0, &g_DS, 0)) {
     if (!COM(g_DS, 0x18, Com3)(g_DS, hwnd, 3)) return 1;
     g_DSError = 1;
   } else g_DSError = 5;
@@ -183,7 +183,7 @@ u8 *__cdecl DSound_PlaySample(const u8 *rq, const u8 *wf) {
   }
   if (PTR(free, 8)) COM(PTR(free, 8), 8, Com1)(PTR(free, 8));
   for (int k = 0; k < 8; k++) U32(free, 4 * k) = 0;
-  u8 *nb;
+  u8 *P32 nb;   /* (out-parameters the COM calls write as 4 bytes) */
   if (same) {
     if (COM(g_DS, 0x14, Com3)(g_DS, (u32)PTR(same, 8), (u32)&nb)) { g_DSError = 5; return 0; }
     I32(free, 0) = I32(same, 0);
@@ -198,7 +198,7 @@ u8 *__cdecl DSound_PlaySample(const u8 *rq, const u8 *wf) {
   PTR(free, 4) = PTR(rq, 4);
   PTR(free, 8) = nb;
   I32(free, 0x14) = I32(rq, 0x14);
-  u8 *p1, *p2;
+  u8 *P32 p1, *P32 p2;
   u32 n1, n2;
   if (COM(nb, 0x2c, Com8)(nb, 0, U32(rq, 0x14), (u32)&p1, (u32)&n1, (u32)&p2, (u32)&n2, 0)) { g_DSError = 5; return 0; }
   if (n1 > U32(rq, 0x14)) n1 = U32(rq, 0x14);
@@ -241,6 +241,7 @@ const Hook dsound_hooks[] = {
   {0x0041e6d0, (void *)SoundChannel_Start, "SoundChannel_Start"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: the channel table and device globals saved and set per
    case; a fake device and buffers whose vtables are trace thunks; the
    imports swapped for thunks */
@@ -255,19 +256,19 @@ static s32 ds_create(u32 ecx, const u32 *a) {   /* (dev, desc, &buf, 0): the des
   const u32 *d = (const u32 *)a[1];
   s32 r = (s32)(d[0] ^ d[1] * 3 ^ d[2] * 5 ^ d[3] * 7);
   if (d[1] != 1) r ^= *(const s32 *)d[4];   /* (secondary: the format's first word) */
-  if (dss(0, 4)) { *(u8 **)a[2] = g_ds_ar + D_BUF + 0x10 * dss(0, 7); return 0; }
-  if (dss(0, 1)) *(u8 **)a[2] = 0;
+  if (dss(0, 4)) { *(u8 *P32 *)a[2] = g_ds_ar + D_BUF + 0x10 * dss(0, 7); return 0; }
+  if (dss(0, 1)) *(u8 *P32 *)a[2] = 0;
   return r | 1;
 }
-static s32 ds_dup(u32 ecx, const u32 *a) { if (dss(0, 4)) { *(u8 **)a[2] = g_ds_ar + D_BUF + 0x10 * dss(0, 7); return 0; } return 1; }
+static s32 ds_dup(u32 ecx, const u32 *a) { if (dss(0, 4)) { *(u8 *P32 *)a[2] = g_ds_ar + D_BUF + 0x10 * dss(0, 7); return 0; } return 1; }
 static s32 ds_status(u32 ecx, const u32 *a) { *(u32 *)a[1] = (u32)dss(0, 7); return dss(0, 5) ? 0 : 1; }
 static s32 ds_lock(u32 ecx, const u32 *a) {   /* (buf, 0, n, &p1, &n1, &p2, &n2, 0) */
   if (!dss(0, 5)) return 1;
-  *(u8 **)a[3] = g_ds_ar + D_LOCK; *(u32 *)a[4] = (u32)(dss(0, 1) ? a[2] : (u32)dss(0, 0x300));
-  *(u8 **)a[5] = 0; *(u32 *)a[6] = (u32)dss(0, 9);
+  *(u8 *P32 *)a[3] = g_ds_ar + D_LOCK; *(u32 *)a[4] = (u32)(dss(0, 1) ? a[2] : (u32)dss(0, 0x300));
+  *(u8 *P32 *)a[5] = 0; *(u32 *)a[6] = (u32)dss(0, 9);
   return 0;
 }
-static s32 ds_dscreate(u32 ecx, const u32 *a) { if (dss(0, 3)) { *(u8 **)a[1] = g_ds_ar + D_DEV; return 0; } return 5; }
+static s32 ds_dscreate(u32 ecx, const u32 *a) { if (dss(0, 3)) { *(u8 *P32 *)a[1] = g_ds_ar + D_DEV; return 0; } return 5; }
 static s32 ds_module(u32 ecx, const u32 *a) { const char *n = (const char *)a[0]; return dss(0, 4) ? (s32)(0x10000000 + n[0] + n[9]) : 0; }
 static s32 ds_proc(u32 ecx, const u32 *a);
 static s32 ds_cb(u32 ecx, const u32 *a) { return dss(0, 5) ? 1 : 0; }
@@ -277,7 +278,7 @@ enum { DT_REL, DT_CREATE, DT_DUP, DT_COOP, DT_STATUS, DT_LOCK, DT_PLAY, DT_POS, 
        DT_GETMOD, DT_LOADLIB, DT_PROC, DT_FREELIB, DT_DSCREATE, DT_CB, NDT };
 static s32 ds_loadds(u32 ecx, const u32 *a) {   /* (success leaves DirectSoundCreate found, as the real one does) */
   if (!dss(0, 5)) return 0;
-  GLOBAL(0x004a265c, void *) = g_trace_thunks[DT_DSCREATE];
+  GLOBAL(0x004a265c, void *P32) = g_trace_thunks[DT_DSCREATE];
   return 1;
 }
 static s32 ds_proc(u32 ecx, const u32 *a) { return dss(0, 3) ? (s32)g_trace_thunks[DT_DSCREATE] : 0; }
@@ -336,9 +337,9 @@ static int t_dsound(void) {
       static const u8 bslot[] = {DT_REL, 8, DT_STATUS, 0x24, DT_LOCK, 0x2c, DT_PLAY, 0x30, DT_POS, 0x34, DT_FMT, 0x38, DT_VOL, 0x3c, DT_PAN, 0x40, DT_STOP, 0x48, DT_UNLOCK, 0x4c};
       for (u32 k = 0; k < sizeof dslot; k += 2) PTR(DB(D_DVT), dslot[k + 1]) = (u8 *)g_trace_thunks[dslot[k]];
       for (u32 k = 0; k < sizeof bslot; k += 2) PTR(DB(D_BVT), bslot[k + 1]) = (u8 *)g_trace_thunks[bslot[k]];
-      ((void **)0x004b5338)[0] = g_trace_thunks[DT_GETMOD]; ((void **)0x004b5338)[12] = g_trace_thunks[DT_LOADLIB];
-      ((void **)0x004b5338)[13] = g_trace_thunks[DT_PROC]; ((void **)0x004b5338)[1] = g_trace_thunks[DT_FREELIB];
-      if (gin[3]) GLOBAL(0x004a265c, void *) = g_trace_thunks[DT_DSCREATE];
+      ((void *P32 *)0x004b5338)[0] = g_trace_thunks[DT_GETMOD]; ((void *P32 *)0x004b5338)[12] = g_trace_thunks[DT_LOADLIB];
+      ((void *P32 *)0x004b5338)[13] = g_trace_thunks[DT_PROC]; ((void *P32 *)0x004b5338)[1] = g_trace_thunks[DT_FREELIB];
+      if (gin[3]) GLOBAL(0x004a265c, void *P32) = g_trace_thunks[DT_DSCREATE];
       u8 *ch = pick ? CH0 + 0x20 * cix : 0;
       switch (x) {
         case 0x0041e0c0: ret[s] = (u32)((u8 *(__fastcall *)(u8 *))fn)(CH0 + 0x20 * cix); break;
@@ -374,3 +375,6 @@ static int t_dsound(void) {
   return bad;
 }
 const Test dsound_tests[] = {{"direct sound", t_dsound}, {0}};
+#else
+const Test dsound_tests[] = {{0}};
+#endif

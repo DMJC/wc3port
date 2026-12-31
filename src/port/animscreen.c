@@ -15,8 +15,8 @@
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U32(p, o) (*(u32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(o, off, T) ((T)(*(void ***)(o))[(off) / 4])
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(o, off, T) ((T)(*(void *P32 *P32 *)(o))[(off) / 4])
 #define GumpBase_ctor ORIG(0x00430000, void(__fastcall *)(u8 *))
 #define Trail_DrawInner ORIG(0x00436f60, void(__thiscall *)(u8 *, s32))
 #define Surface_Create ORIG(0x00475f70, u8 *(__cdecl *)(s32, s32))
@@ -43,13 +43,13 @@
 #define X_MarkOverlaps ORIG(0x0044bb70, void(__fastcall *)(u8 *))
 #define X_RedrawAnimated ORIG(0x0044bef0, void(__fastcall *)(u8 *))
 
-#define g_Screen GLOBAL(0x0049f97c, u8 *)          /* the screen's clip */
+#define g_Screen GLOBAL(0x0049f97c, u8 *P32)          /* the screen's clip */
 #define g_GumpRootIdx GLOBAL(0x004a7b4c, s32)
-#define g_GumpRoots ((u8 **)0x004b2000)
+#define g_GumpRoots ((u8 *P32 *)0x004b2000)
 #define g_AnimRedraw GLOBAL(0x004a4040, s32)
 #define g_ShowTimes GLOBAL(0x004a4044, s32)
 #define g_TimesColour GLOBAL(0x004a9f88, u8)
-#define g_TimesFont GLOBAL(0x004a1158, u8 *)
+#define g_TimesFont GLOBAL(0x004a1158, u8 *P32)
 #define g_NoVtDraw GLOBAL(0x004a0fd8, s32)
 
 static u8 *root(void) { return g_GumpRootIdx != -1 ? g_GumpRoots[g_GumpRootIdx] : 0; }
@@ -94,7 +94,7 @@ s32 __thiscall AnimScreen_CountAnimated(u8 *a, u8 *g) {
 s32 __thiscall AnimScreen_CollectAnimated(u8 *a, u8 *g, s32 i) {
   if (!g) { AssertFail((const char *)0x004a40d0, (const char *)0x004a4080, 0xc9); return 0; }
   if (I32(g, 0x38)) return i;
-  if ((I32(g, 0x48) == 3 || I32(g, 0x48) == 5) && I32(a, 0xc) > i) ((u8 **)PTR(a, 0x10))[i++] = g;
+  if ((I32(g, 0x48) == 3 || I32(g, 0x48) == 5) && I32(a, 0xc) > i) ((u8 *P32 *)PTR(a, 0x10))[i++] = g;
   for (u8 *c = PTR(g, 0x18); c && I32(a, 0xc) > i; c = PTR(c, 4)) i = AnimScreen_CollectAnimated(a, c, i);
   return i;
 }
@@ -103,7 +103,7 @@ s32 __thiscall AnimScreen_CollectAnimated(u8 *a, u8 *g, s32 i) {
    at its parent's screen position), replacing the old one */
 void __fastcall AnimScreen_MakeRects(u8 *a) {
   for (s32 k = 0; k < I32(a, 0xc); k++) {
-    u8 *g = ((u8 **)PTR(a, 0x10))[k];
+    u8 *g = ((u8 *P32 *)PTR(a, 0x10))[k];
     s32 l = PTR(g, 0x10) ? Gump_ScreenLeft(PTR(g, 0x10)) : 0;
     s32 t = PTR(g, 0x10) ? Gump_ScreenTop(PTR(g, 0x10)) : 0;
     if (PTR(g, 0x7c)) { SurfaceClip_Free(PTR(g, 0x7c)); PTR(g, 0x7c) = 0; }
@@ -123,7 +123,7 @@ static void screen_rect(u8 *g, s32 *r) {
 }
 /* 0044bb70: +0x78 set on every pair of animated items that overlap */
 void __fastcall AnimScreen_MarkOverlaps(u8 *a) {
-  u8 **l = (u8 **)PTR(a, 0x10);
+  u8 *P32 *l = (u8 *P32 *)PTR(a, 0x10);
   for (s32 k = 0; k < I32(a, 0xc); k++) I32(l[k], 0x78) = 0;
   for (s32 i = 0; I32(a, 0xc) - 1 > i; i++) {
     s32 r[4], q[4];
@@ -174,7 +174,7 @@ void __cdecl AnimScreen_EnableRedraw(void) { g_AnimRedraw = 1; }
    (and no longer dirty when hidden) */
 void __fastcall AnimScreen_RedrawAnimated(u8 *a) {
   for (s32 k = 0; k < I32(a, 0xc); k++) {
-    u8 *g = ((u8 **)PTR(a, 0x10))[k];
+    u8 *g = ((u8 *P32 *)PTR(a, 0x10))[k];
     if (!I32(g, 0x40)) continue;
     if (I32(g, 0x38)) I32(g, 0x40) = 0;
     u8 *c = PTR(g, 0x7c);
@@ -226,6 +226,7 @@ const Hook animscreen_hooks[] = {
   {0x0044bf40, (void *)AnimScreen_Frame, "AnimScreen_Frame"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: an AnimScreen, a random gump tree, surfaces and clips in one
    arena restored per side; screen positions from a hash of the gump */
 #define AS_AR 0x8000
@@ -384,3 +385,6 @@ static int t_animscreen(void) {
   return bad;
 }
 const Test animscreen_tests[] = {{"anim screen", t_animscreen}, {0}};
+#else
+const Test animscreen_tests[] = {{0}};
+#endif

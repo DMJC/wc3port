@@ -16,7 +16,7 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define SHL(x, n) ((s32)((u32)(x) << (n)))
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
@@ -60,14 +60,14 @@
 #define g_ObjectList ((u8 *)0x004b2540)
 #define g_SoundBank ((u8 *)0x004a9580)
 #define g_CameraManager ((u8 *)0x004b1830)
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
 #define g_FrameTime GLOBAL(0x004ab280, s32)
 #define g_ErrorMsg ((char *)0x004aa2a8)
 #define g_AutoAim GLOBAL(0x004a2ca0, u8)       /* wide aiming cone for every ship (15 degrees, else 5 for the player's own) */
 #define g_SoundVolume GLOBAL(0x004a3a84, s32)
 #define g_PanLeft GLOBAL(0x004a3a78, s32)
 #define g_PanRight GLOBAL(0x004a3a7c, s32)
-#define g_LastLauncher GLOBAL(0x004b09bc, u8 *)
+#define g_LastLauncher GLOBAL(0x004b09bc, u8 *P32)
 #define VT_WEAPF 0x0049cea0
 #define VT_WEAP 0x0049b538
 #define VT_GUNTYPE 0x0049cf98
@@ -298,6 +298,7 @@ const Hook parts_hooks[] = {
   {0x004672d0, (void *)GunShot_TargetClass, "GunShot_TargetClass"}, {0x004672e0, (void *)GunShot_dtor, "GunShot_dtor"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test: every routine against the original, with recorders for
    allocation, spawning, object refs, the list, sounds, the camera, the
    base class methods and the file */
@@ -467,3 +468,6 @@ static int t_parts(void) {
   return bad;
 }
 const Test parts_tests[] = {{"weapon parts", t_parts}, {0}};
+#else
+const Test parts_tests[] = {{0}};
+#endif

@@ -8,12 +8,12 @@
 #include "trace.h"
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
-#define P(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define P(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 
 #define SRC_GC ((const char *)0x004a19d0)
-#define SCREEN GLOBAL(0x0049f97c, u8 *)
+#define SCREEN GLOBAL(0x0049f97c, u8 *P32)
 #define LANGUAGE GLOBAL(0x004a9720, s32)
-#define FONTS GLOBAL(0x004a95d0, u8 *)
+#define FONTS GLOBAL(0x004a95d0, u8 *P32)
 #define HINTS_ON GLOBAL(0x004a11c0, s32)
 #define HINT_DIRTY GLOBAL(0x004a11c4, s32)
 #define HINT GLOBAL(0x004a11c8, s32)
@@ -62,7 +62,7 @@ u8 *__thiscall GumpT1F9_ctor(u8 *g, u8 *f, u8 *parent, s32 id, u32 mask) {
   IffFile_ExitForm(f);
   u8 *font = P(FONTS, 0x18);
   P(g, 0x90) = font;
-  s32 bottom = I32(*(u8 **)SCREEN, 8);
+  s32 bottom = I32(*(u8 *P32 *)SCREEN, 8);
   I32(g, 0xa0) = bottom - Font_Height(font) - 10;
   s32 h = Font_Height(P(g, 0x90));
   I32(g, 0x24) = 0;
@@ -80,7 +80,7 @@ u8 *__thiscall GumpT1F9_ctor(u8 *g, u8 *f, u8 *parent, s32 id, u32 mask) {
         if (!P(g, 0x9c)[I32(g, 0x94) * i + j]) break;
       }
     }
-    ((s32 *)P(g, 0xa4))[i] = (I32(*(u8 **)SCREEN, 4) - w) / 2;
+    ((s32 *)P(g, 0xa4))[i] = (I32(*(u8 *P32 *)SCREEN, 4) - w) / 2;
   }
   HINT_DIRTY = 0;
   HINT = -1;
@@ -167,6 +167,7 @@ const Hook gumphint_hooks[] = {
   {0x00415880, (void *)GumpT1FA_OnTick, "GumpT1FA_OnTick"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: every hook against the original on the same random state */
 static u32 g_gh_seed, g_gh_fold, g_gh_ev[8];
 static u8 g_gh_g[0xb0], g_gh_f[0xa0], g_gh_fonts[0x20], g_gh_bm[0x10], *g_gh_scr, g_gh_parent[4], g_gh_mem[2][0x200];
@@ -265,3 +266,6 @@ static int t_gumphint(void) {
   return bad;
 }
 const Test gumphint_tests[] = {{"hint bar", t_gumphint}, {0}};
+#else
+const Test gumphint_tests[] = {{0}};
+#endif

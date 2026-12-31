@@ -14,7 +14,7 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define crt_rand ORIG(0x00491050, s32(__cdecl *)(void))
 #define ObjRef_Set ORIG(0x0048cb40, void(__thiscall *)(u8 *, u8 *))
 #define AiMissiles_ChooseAndFire_ ORIG(0x0043b5e0, s32(__thiscall *)(u8 *, u32))
@@ -138,6 +138,7 @@ const Hook aimissile_hooks[] = {
   {0x00463490, (void *)AiMissiles_DeletingDtor, "AiMissiles_DeletingDtor"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test */
 typedef struct {
   u8 m[0x60], ctrl[0x800], ship[0x100], tgt[0x100], inp[0x20], w[0x40], wt[0x20], hp[10][0x30], mount[4][0x100];
@@ -152,7 +153,7 @@ static u32 aoff(const void *p) {
   return (u32)p;
 }
 static s32 __cdecl ar_rand(void) { alog(0x802); return (s32)(g_astream[g_apos[g_asd]++ & 63] & 0x7fff); }
-static void __thiscall ar_refset(u8 *r, u8 *o) { alog(0x807); alog(aoff(r)); alog(aoff(o)); *(u8 **)r = o; }
+static void __thiscall ar_refset(u8 *r, u8 *o) { alog(0x807); alog(aoff(r)); alog(aoff(o)); *(u8 *P32 *)r = o; }
 static void __fastcall ar_mdtor(u8 *m) { alog(0x808); alog(aoff(m)); }
 static void __cdecl ar_delete(void *p) { alog(0x801); alog(aoff(p)); }
 static s32 arnd(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
@@ -245,3 +246,6 @@ static int t_aimissile(void) {
   return bad;
 }
 const Test aimissile_tests[] = {{"aimissiles", t_aimissile}, {0}};
+#else
+const Test aimissile_tests[] = {{0}};
+#endif

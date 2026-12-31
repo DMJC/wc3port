@@ -5,21 +5,21 @@
 #include "trace.h"
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(o, off, T) ((T)((*(void ***)(o))[(off) / 4]))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(o, off, T) ((T)((*(void *P32 *P32 *)(o))[(off) / 4]))
 s32 *__thiscall Matrix3_Copy(s32 *dst, const s32 *src);
 #define Surface_Clear ORIG(0x004735a8, void(__cdecl *)(void *, u32))   /* through the address: traceable */
 
 #define g_View ((u8 *)0x004b3548)
 #define g_ObjectList ((u8 *)0x004b2540)
-#define g_RenderList GLOBAL(0x004a5a48, u8 *)
-#define g_Screen GLOBAL(0x0049f97c, u8 *)
-#define g_DrawTarget GLOBAL(0x0049f980, u8 *)       /* +0 surface, +4 last column */
+#define g_RenderList GLOBAL(0x004a5a48, u8 *P32)
+#define g_Screen GLOBAL(0x0049f97c, u8 *P32)
+#define g_DrawTarget GLOBAL(0x0049f980, u8 *P32)       /* +0 surface, +4 last column */
 typedef void(__cdecl *PresentFn)(u8 *, s32, s32, s32, s32);
-#define g_Present GLOBAL(0x0049f9bc, PresentFn)
+#define g_Present NAT(GLOBAL(0x0049f9bc, PresentFn P32))
 #define g_BackColour GLOBAL(0x004a26f8, u8)
 #define g_OverlayOn GLOBAL(0x0049f990, u8)
-#define g_Overlay GLOBAL(0x004a3298, u8 *)
+#define g_Overlay GLOBAL(0x004a3298, u8 *P32)
 #define g_OverlayFlag GLOBAL(0x0049f98c, u8)
 #define g_ScreenWidth GLOBAL(0x004a32ac, s32)
 #define g_HudMessages ((u8 *)0x004ab128)
@@ -140,7 +140,7 @@ void __fastcall Missile_Draw(u8 *m) {
    read once, before both) */
 static void draw_parts(u8 *bucket) {
   for (u8 *o = PTR(bucket, 0x10); o; o = PTR(o, 0x10)) {
-    void **vt = *(void ***)o;
+    void *P32 *vt = *(void *P32 *P32 *)o;
     ((void(__fastcall *)(u8 *))vt[2])(o);
     ((void(__fastcall *)(u8 *))vt[1])(o);
   }
@@ -211,6 +211,7 @@ const Hook frame_hooks[] = {
   {0},
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-tests (early) */
 static s32 fr(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
 static u32 g_tick;
@@ -394,3 +395,6 @@ static int t_pinst(void) {
   return bad;
 }
 const Test frame_tests[] = {{"frame driver", t_frame}, {"object draws", t_objdraw}, {"PolyApprInst frame", t_pinst}, {0}};
+#else
+const Test frame_tests[] = {{0}};
+#endif

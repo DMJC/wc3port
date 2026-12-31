@@ -12,7 +12,7 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define B(a) GLOBAL(a, u8)
 #define crt_sprintf ORIG(0x00490820, int(__cdecl *)(char *, const char *, ...))
 #define crt_strchr ORIG(0x00490dc0, char *(__cdecl *)(const char *, int))
@@ -41,17 +41,17 @@
 #define MsgSetCache_FreeAll ORIG(0x004323b0, void(__fastcall *)(u8 *))
 #define g_Sounds ((u8 *)0x004a9580)
 #define g_FrameTime GLOBAL(0x004ab280, s32)
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
 #define Q ((u8 *)0x004ab670)
 #define ENT(i) (Q + (i) * 0x24)
 #define g_CommCount GLOBAL(0x004a3340, s32)
-#define g_CommCurrent GLOBAL(0x004a3344, u8 *)
-#define g_CommSample GLOBAL(0x004a334c, u8 *)      /* voice sample waiting to play */
-#define g_CommSpeaker GLOBAL(0x004a3350, u8 *)
+#define g_CommCurrent GLOBAL(0x004a3344, u8 *P32)
+#define g_CommSample GLOBAL(0x004a334c, u8 *P32)      /* voice sample waiting to play */
+#define g_CommSpeaker GLOBAL(0x004a3350, u8 *P32)
 #define g_CommVoice GLOBAL(0x004a3354, s32)        /* playing voice channel */
-#define g_CommClip GLOBAL(0x004a3358, u8 *)        /* comm video clip */
-#define g_RadioText GLOBAL(0x004a335c, u8 *)
-#define g_Subtitle GLOBAL(0x004a3360, char *)
+#define g_CommClip GLOBAL(0x004a3358, u8 *P32)        /* comm video clip */
+#define g_RadioText GLOBAL(0x004a335c, u8 *P32)
+#define g_Subtitle GLOBAL(0x004a3360, char *P32)
 #define g_CommRetries GLOBAL(0x004a3364, s32)
 #define g_RadioTextSize GLOBAL(0x004a3368, u32)
 #define g_SubtitleTime GLOBAL(0x004ab668, s32)
@@ -263,7 +263,7 @@ u8 __thiscall Comms_ShowSubtitle(u8 *comm, u8 *e) {
   u8 last = Text_CopyLine_(comm, buf, p);
   if (id == 0x19) crt_sprintf(g_SubtitleBuf, (const char *)0x004a05a4, buf);
   else crt_sprintf(g_SubtitleBuf, (const char *)0x004a346c, name, buf);
-  const char *sub = *(const char **)buf;
+  const char *sub = *(const char *P32 *)buf;
   char *q;
   while ((q = crt_strchr(g_SubtitleBuf, '%'))) {
     s32 code = crt_toupper(q[1]);
@@ -341,6 +341,7 @@ const Hook comms_hooks[] = {
   {0x00433830, (void *)RadioText_Find, "RadioText_Find"}, {0x00433870, (void *)Text_CountSpaces, "Text_CountSpaces"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test */
 typedef struct {
   u8 pad[0x10], pilot[3][0x700], ship[3][0x100], set5c[0x20], set60[0x20], set64[0x20], snd[0x700], clip[8 * 56], text[0x200], radio[0x80], dst[0x100];
@@ -490,7 +491,7 @@ static int t_comms(void) {
         if (v - (u32)A < sizeof(MSide2)) *w = v - (u32)A + (u32)Bp;
       }
       GLOBAL(0x004ab280, s32) = ft;
-      GLOBAL(0x004ab3c0, u8 *) = S->ship[a % 3];
+      GLOBAL(0x004ab3c0, u8 *P32) = S->ship[a % 3];
       u8 *pl = S->pilot[a % 3], *sh = S->ship[(a >> 2) % 3], *e = ENT((a >> 4) % 8);
       s32 id = (s32)((a >> 8) % 0x46) - 1;
       switch (op) {
@@ -557,3 +558,6 @@ static int t_comms(void) {
   return bad;
 }
 const Test comms_tests[] = {{"comms", t_comms}, {0}};
+#else
+const Test comms_tests[] = {{0}};
+#endif

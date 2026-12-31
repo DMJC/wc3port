@@ -8,10 +8,10 @@
 #include "trace.h"
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
-#define P(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define P(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 
 #define SRC_GG ((const char *)0x0049f31c)
-#define SCREEN GLOBAL(0x0049f97c, u8 *)
+#define SCREEN GLOBAL(0x0049f97c, u8 *P32)
 #define LANGUAGE GLOBAL(0x004a9720, s32)
 
 #define FatalError ORIG(0x004702b0, void(__cdecl *)(const char *, ...))
@@ -96,7 +96,7 @@ u8 *__thiscall GGump_ctor(u8 *g, u8 *f, u8 *f2, u8 *parent, s32 id, u32 mask, u3
   IffFile_ExitForm(f);
   s32 sz = Shape_Size(P(g, 0x54), 0);
   s32 h = (sz & 0xffff) + 1, w = (sz >> 16) + 1;
-  u8 *scr = *(u8 **)SCREEN;
+  u8 *scr = *(u8 *P32 *)SCREEN;
   if (I32(scr, 4) + 1 < w || I32(scr, 8) + 1 < h) FatalError((const char *)0x0049f3a8, id, SRC_GG, 0x42f);
   I32(g, 0x24) = I32(g, 0x6c);
   I32(g, 0x28) = I32(g, 0x70);
@@ -275,7 +275,7 @@ void __thiscall Bitmap_BlitTransparent(u8 *self, u8 *src, u8 *dst, s32 x, s32 y)
 /* 00402830 */
 void __thiscall GumpB_00402600_Draw(u8 *g, s32 x, s32 y) {
   char buf[0x50];
-  X_Blit(g, P(g, 0x80), *(u8 **)SCREEN, x, y);
+  X_Blit(g, P(g, 0x80), *(u8 *P32 *)SCREEN, x, y);
   if (GLOBAL(0x0049f270, s32)) {
     s32 r = I32(g, 0x2c) - I32(g, 0x24) + x, b = I32(g, 0x30) - I32(g, 0x28) + y;
     DrawLine(SCREEN, x, y, r, y, 0, GLOBAL(0x004aa650, u8));
@@ -329,9 +329,9 @@ typedef struct { u32 w[8]; } GEv;
 #define SND ((u8 *)0x004a9580)
 #define SND_MUTED GLOBAL(0x0049f280, s32)
 #define SND_VOLUME GLOBAL(0x0049f278, s32)
-#define EVQ GLOBAL(0x004a7b48, u8 *)
-#define POINTER GLOBAL(0x004b19a4, u8 *)
-#define VT(g, o) (*(void ***)(g))[(o) / 4]
+#define EVQ GLOBAL(0x004a7b48, u8 *P32)
+#define POINTER GLOBAL(0x004b19a4, u8 *P32)
+#define VT(g, o) (*(void *P32 *P32 *)(g))[(o) / 4]
 #define X_AnimCtor ORIG(0x00402600, u8 *(__thiscall *)(u8 *, u8 *, u8 *, u8 *, s32, u32))
 #define X_T002Dtor ORIG(0x00402c30, void(__fastcall *)(u8 *))
 #define X_T004Dtor ORIG(0x00402fd0, void(__fastcall *)(u8 *))
@@ -460,7 +460,7 @@ void __thiscall GumpT004_Step(u8 *g, s32 n) {
 /* 00403050: the animation, with its rate shown in debug mode */
 void __thiscall GumpT004_Draw(u8 *g, s32 x, s32 y) {
   char buf[0x50];
-  X_Blit(g, P(g, 0x80), *(u8 **)SCREEN, x, y);
+  X_Blit(g, P(g, 0x80), *(u8 *P32 *)SCREEN, x, y);
   if (GLOBAL(0x0049f270, s32)) {
     s32 r = I32(g, 0x2c) - I32(g, 0x24) + x, b = I32(g, 0x30) - I32(g, 0x28) + y;
     DrawLine(SCREEN, x, y, r, y, 0, GLOBAL(0x004aa650, u8));
@@ -598,6 +598,7 @@ const Hook gumpimg_hooks[] = {
   {0x004034a0, (void *)GumpT005_Step, "GumpT005_Step"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: every hook against the original on the same random state */
 static u32 g_gi_seed, g_gi_fold, g_gi_np, g_gi_keep[3];
 static u8 g_gi_g[0xb0], g_gi_f[0xa0], g_gi_f2[0xa0], g_gi_pool[4][0x40], g_gi_scr[0x10], *g_gi_scrp, g_gi_parent[4];
@@ -702,7 +703,7 @@ static int t_gumpimg(void) {
       g_gi_seed = seed; g_gi_fold = 0; g_gi_np = 0;
       for (int i = 0; i < 0xb0; i += 4) *(u32 *)(g_gi_g + i) = gi_rand() & 1 ? (u32)gi_r(-1, 9) : gi_word();
       P(g_gi_g, 0x54) = gi_rand() & 3 ? g_gi_pool[2] : 0;
-      *(u32 **)g_gi_g = g_gi_vt; P(g_gi_g, 0x18) = gi_rand() & 1 ? g_gi_child : 0;
+      *(u32 *P32 *)g_gi_g = g_gi_vt; P(g_gi_g, 0x18) = gi_rand() & 1 ? g_gi_child : 0;
       for (u32 i = 0; i < sizeof g_gi_child; i += 4) *(u32 *)(g_gi_child + i) = gi_word();
       P(g_gi_child, 4) = 0; P(g_gi_child, 0x18) = 0; I32(g_gi_child, 0x48) = gi_r(4, 6);
       I32(g_gi_g, 0x48) = gi_r(4, 6); I32(g_gi_g, 0x90) = gi_rand() & 1;
@@ -774,3 +775,6 @@ static int t_gumpimg(void) {
   return bad;
 }
 const Test gumpimg_tests[] = {{"gump images", t_gumpimg}, {0}};
+#else
+const Test gumpimg_tests[] = {{0}};
+#endif

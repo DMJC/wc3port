@@ -6,7 +6,7 @@
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define I16(p, o) (*(s16 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 s32 __cdecl FixedMul(s32 a, s32 b);
 #define Vec3_MulMatrix ORIG(0x0046f683, s32 *(__cdecl *)(s32 *, const s32 *))
 #define RenderList_Add ORIG(0x0046fe80, void(__thiscall *)(u8 *, u8 *))
@@ -17,8 +17,8 @@ s32 __cdecl FixedMul(s32 a, s32 b);
 #define ObjList_dtor ORIG(0x004867a0, void(__fastcall *)(u8 *))
 #define Resource_dtor ORIG(0x00486f70, void(__fastcall *)(u8 *))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
-#define g_RenderList GLOBAL(0x004a5a48, u8 *)
-#define g_PolyPool GLOBAL(0x004a5a68, u8 *)
+#define g_RenderList GLOBAL(0x004a5a48, u8 *P32)
+#define g_PolyPool GLOBAL(0x004a5a68, u8 *P32)
 #define g_PolyPoolOffset GLOBAL(0x004a5a70, s32)
 #define g_PolyCount GLOBAL(0x004a5a74, s32)
 #define g_ViewOrient ((const s32 *)0x004b3568)
@@ -218,6 +218,7 @@ const Hook sky_hooks[] = {
   {0},
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-tests (early) */
 static s32 fr(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
 static const struct { u32 addr, len; } g_sglob[] = {
@@ -394,3 +395,6 @@ static int t_dust(void) {
   return bad;
 }
 const Test sky_tests[] = {{"star field / sky", t_stars}, {"space dust / random", t_dust}, {0}};
+#else
+const Test sky_tests[] = {{0}};
+#endif

@@ -15,7 +15,7 @@
 #include "../win32.h"
 
 typedef u32 __attribute__((aligned(1), may_alias)) u32u;
-typedef struct { u8 *buf; s32 pitch, x0, y0, x1, y1, ox, oy; } Clip;
+typedef struct { u8 *P32 buf; s32 pitch, x0, y0, x1, y1, ox, oy; } Clip;
 
 /* the prologue shared by every routine */
 static s32 clip_get(const SurfaceClip *c, Clip *k) {
@@ -72,7 +72,10 @@ static s32 cdiv_b(s32 d, u32 slope) { u32 r, q = div64((u32)d, 0x80000000u, slop
 static u32 outcode(const Clip *k, s32 x, s32 y) {
   return ((u32)(x - k->x0) >> 31) << 3 | ((u32)(k->x1 - x) >> 31) << 2 | ((u32)(y - k->y0) >> 31) << 1 | (u32)(k->y1 - y) >> 31;
 }
-static struct { u32 eax, ebx, ecx, edx, esi, edi; void *fn; } g_lcb;
+static struct { u32 eax, ebx, ecx, edx, esi, edi; void *P32 fn; } g_lcb;
+#if defined(__x86_64__)   /* (no caller uses a callback mode: only the original's code did) */
+static void line_cb(void) { __builtin_trap(); }
+#else
 static void line_cb(void) {      /* pusha / call colour / popa */
   __asm__ volatile("pushal\n\t"
                    "movl %c0, %%eax\n\tmovl 4+%c0, %%ebx\n\tmovl 8+%c0, %%ecx\n\t"
@@ -80,6 +83,7 @@ static void line_cb(void) {      /* pusha / call colour / popa */
                    "calll *24+%c0\n\t"
                    "popal" : : "i"(&g_lcb) : "memory", "cc");
 }
+#endif
 #define PLOT(d) do { if (mode == 0) *(d) = (u8)colour; else *(d) = ((const u8 *)colour)[*(d)]; } while (0)
 
 s32 __cdecl Surface_DrawLine(SurfaceClip *c, s32 x0, s32 y0, s32 x1, s32 y1, s32 mode, u32 colour) {
@@ -424,6 +428,7 @@ const Hook gfx2d_hooks[] = {
   {0x00475fe0, (void *)Surface_Free, "Surface_Free"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test: every routine against the original on twin surfaces
    (random clip windows, many partly or wholly off the surface; generated
    RLE shapes and fonts; overlapping same-surface copies). Each call's
@@ -583,3 +588,6 @@ static int t_gfx2d(void) {
   return bad;
 }
 const Test gfx2d_tests[] = {{"2D surface library (lines, ellipses, shapes, fonts, copies)", t_gfx2d}, {0}};
+#else
+const Test gfx2d_tests[] = {{0}};
+#endif

@@ -12,8 +12,8 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(o, off, T) ((T)(*(void ***)(o))[(off) / 4])
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(o, off, T) ((T)(*(void *P32 *P32 *)(o))[(off) / 4])
 #define SList_Append ORIG(0x004704a0, void(__thiscall *)(u8 *, u8 *))
 #define List_RemoveAndDelete ORIG(0x004704d0, void(__thiscall *)(u8 *, u8 *, u8 *))
 #define SList_DeleteAll ORIG(0x00470570, void(__fastcall *)(u8 *))
@@ -88,7 +88,7 @@ void __fastcall MapBlockList_dtor(u8 *l) {
 
 /* 0041f0f0: a node for the slot's block (a null block is fatal); 1 when
    the list grew */
-u8 __thiscall MapBlockList_Add(u8 *l, u8 **slot) {
+u8 __thiscall MapBlockList_Add(u8 *l, u8 *P32 *slot) {
   u32 before = List_Count(l);
   u8 *n = op_new(0x10);
   if (n) {
@@ -189,6 +189,7 @@ const Hook mapblock_hooks[] = {
   {0x0041f2d0, (void *)MapBlock_dtor, "MapBlock_dtor"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: a list of nodes with blocks and slots in an arena (the list
    helpers run for real; their node deletes reach the stubbed operator
    delete) */
@@ -255,7 +256,7 @@ static int t_mapblock(void) {
         case 0x0041f170: case 0x0041f190: ret[s] = (u32)((u8 *(__thiscall *)(u8 *, u32))fn)(MB(M_NODES), flags) - (u32)g_mb_ar; break;
         case 0x0041f230: ret[s] = (u32)((u8 *(__thiscall *)(u8 *, u32))fn)(b, flags) - (u32)g_mb_ar; break;
         case 0x0041f090: case 0x0041f0d0: ((void(__fastcall *)(u8 *))fn)(l); break;
-        case 0x0041f0f0: ret[s] = ((u8(__thiscall *)(u8 *, u8 **))fn)(l, (u8 **)MB(M_SLOTS + 0x40)); break;
+        case 0x0041f0f0: ret[s] = ((u8(__thiscall *)(u8 *, u8 *P32 *))fn)(l, (u8 *P32 *)MB(M_SLOTS + 0x40)); break;
         case 0x0041f1b0: ((void(__thiscall *)(u8 *, s32))fn)(l, now); break;
         case 0x0041f250: ((void(__thiscall *)(u8 *, s32, s32, const char *))fn)(b, (s32)a, size, (const char *)0x00ab1000); break;
         default: ((void(__fastcall *)(u8 *))fn)(b); break;
@@ -276,3 +277,6 @@ static int t_mapblock(void) {
   return bad;
 }
 const Test mapblock_tests[] = {{"map blocks", t_mapblock}, {0}};
+#else
+const Test mapblock_tests[] = {{0}};
+#endif

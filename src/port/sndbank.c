@@ -13,7 +13,7 @@
 #define U32(p, o) (*(u32 *)((u8 *)(p) + (o)))
 #define U16(p, o) (*(u16 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define DSound_PlaySample ORIG(0x0041e4b0, s32(__cdecl *)(u8 *, u8 *))
 #define SoundEntry_ctor ORIG(0x00432540, void(__fastcall *)(u8 *))
 #define SoundEntry_dtor ORIG(0x00432550, void(__fastcall *)(u8 *))
@@ -45,7 +45,7 @@
 
 #define g_SoundOn GLOBAL(0x004a3a48, u8)
 #define g_Sound3D GLOBAL(0x004a3a90, u8)
-#define g_Music GLOBAL(0x004a3a74, u8 *)
+#define g_Music GLOBAL(0x004a3a74, u8 *P32)
 #define g_SwapStereo GLOBAL(0x004a975a, u8)
 #define g_Rate22k GLOBAL(0x004b0968, u8)
 #define g_EffectsVolume GLOBAL(0x004a3a84, s32)
@@ -212,6 +212,7 @@ const Hook sndbank_hooks[] = {
   {0x00438f60, (void *)SoundBank_Play, "SoundBank_Play"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: a bank, its entries and sample data in an arena; the IFF,
    memory-block and DirectSound calls stubbed (the file stubs move the
    read position so the chunk loop ends) */
@@ -353,3 +354,6 @@ static int t_sndbank(void) {
   return bad;
 }
 const Test sndbank_tests[] = {{"sound bank", t_sndbank}, {0}};
+#else
+const Test sndbank_tests[] = {{0}};
+#endif

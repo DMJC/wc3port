@@ -10,7 +10,7 @@
 #define G(a) GLOBAL(a, s32)
 #define B(a) GLOBAL(a, u8)
 #define W(a) GLOBAL(a, u16)
-#define VT(o, off, T) ((T)(*(void ***)(o))[(off) / 4])
+#define VT(o, off, T) ((T)(*(void *P32 *P32 *)(o))[(off) / 4])
 #define App_PumpMessages ORIG(0x00482fb0, void(__cdecl *)(s32, s32))
 #define WndProc_PushHandler ORIG(0x00483090, void(__cdecl *)(void *))
 #define WndProc_RemoveHandler ORIG(0x004830d0, void(__cdecl *)(void *))
@@ -18,8 +18,8 @@
 #define Video_PresentRows ORIG(0x00405890, void(__cdecl *)(u32, s32, s32))
 #define Joystick_Calibrate ORIG(0x00407f90, void(__thiscall *)(u8 *, s32))
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
-#define k_SetCursorPos (*(s32(__stdcall **)(s32, s32))0x004b5478)
-#define k_ClientToScreen (*(s32(__stdcall **)(u32, s32 *))0x004b5480)
+#define k_SetCursorPos NAT(*(s32(__stdcall *P32 *)(s32, s32))0x004b5478)
+#define k_ClientToScreen NAT(*(s32(__stdcall *P32 *)(u32, s32 *))0x004b5480)
 #define X_HandleKey ORIG(0x004827f0, void(__cdecl *)(u32, u32, u32))
 #define X_Mouse_Init ORIG(0x00470700, void(__cdecl *)(void))
 #define X_Mouse_SetPos ORIG(0x00470930, void(__cdecl *)(s32, s32))
@@ -278,12 +278,12 @@ void __thiscall PointerBase_EndPresent(u8 *p, u8 *clip) {
 }
 /* 00482740: the clip's rows shown, with the pointer over them */
 void __cdecl Video_PresentWithPointer(void) {
-  if (GLOBAL(0x004b19a4, u8 *)) X_PtrBegin(GLOBAL(0x004b19a4, u8 *), GLOBAL(0x0049f97c, u8 *));
+  if (GLOBAL(0x004b19a4, u8 *P32)) X_PtrBegin(GLOBAL(0x004b19a4, u8 *P32), GLOBAL(0x0049f97c, u8 *P32));
   else X_Nop4709c0();
-  u8 *c = GLOBAL(0x0049f97c, u8 *);
+  u8 *c = GLOBAL(0x0049f97c, u8 *P32);
   s32 y0 = *(s32 *)(c + 8);
-  Video_PresentRows(*GLOBAL(0x0049f980, u32 *), y0, *(s32 *)(c + 0x10) - y0 + 1);
-  if (GLOBAL(0x004b19a4, u8 *)) X_PtrEnd(GLOBAL(0x004b19a4, u8 *), GLOBAL(0x0049f97c, u8 *));
+  Video_PresentRows(*GLOBAL(0x0049f980, u32 *P32), y0, *(s32 *)(c + 0x10) - y0 + 1);
+  if (GLOBAL(0x004b19a4, u8 *P32)) X_PtrEnd(GLOBAL(0x004b19a4, u8 *P32), GLOBAL(0x0049f97c, u8 *P32));
   else X_Nop4709b0();
 }
 
@@ -320,6 +320,7 @@ const Hook kbmouse_hooks[] = {
   {0x004082c0, (void *)Joystick_CalibrateStick, "Joystick_CalibrateStick"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: the globals randomised and saved by range, the Win32 and
    device calls stubbed, a pointer object with a vtable of thunks */
 static const u32 g_km_rng[][2] = {{0x4b2028, 0x4b22c8}, {0x4a7e20, 0x4a7e60}, {0x4b19a4, 0x4b19d8}, {0x4a5aac, 0x4a5af8}, {0x49f97c, 0x49f9b0}};
@@ -395,9 +396,9 @@ static int t_kbmouse(void) {
       for (int k = 0; k < ND; k++) { wd[k] = defs[k]; if (wd[k].addr == x) wd[k].addr = 0; }
       void *fn = s ? hk->fn : (void *)x;
       trace_begin(wd, ND);
-      *(void **)0x004b5478 = g_trace_thunks[T_SCP]; *(void **)0x004b5480 = g_trace_thunks[T_C2S];
-      *(void **)g_km_ptr = g_km_vt;
-      for (int k = 0; k < 4; k++) *(void **)(g_km_vt + 4 + 4 * k) = g_trace_thunks[T_V4 + k];
+      *(void *P32 *)0x004b5478 = g_trace_thunks[T_SCP]; *(void *P32 *)0x004b5480 = g_trace_thunks[T_C2S];
+      *(void *P32 *)g_km_ptr = g_km_vt;
+      for (int k = 0; k < 4; k++) *(void *P32 *)(g_km_vt + 4 + 4 * k) = g_trace_thunks[T_V4 + k];
       switch (x) {
         case 0x004827f0: case 0x00470950: case 0x00470980: case 0x00470930: ((void(__cdecl *)(u32, u32, u32))fn)(a0, a1, a2); break;
         case 0x00482960: ((void(__cdecl *)(const u8 *))fn)(g_km_map); break;
@@ -432,3 +433,6 @@ static int t_kbmouse(void) {
   return bad;
 }
 const Test kbmouse_tests[] = {{"keyboard mouse", t_kbmouse}, {0}};
+#else
+const Test kbmouse_tests[] = {{0}};
+#endif

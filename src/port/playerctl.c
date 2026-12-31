@@ -13,15 +13,15 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(p) (*(void ***)(p))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(p) (*(void *P32 *P32 *)(p))
 #define B(a) GLOBAL(a, u8)
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
 #define crt_printf ORIG(0x00491000, int(__cdecl *)(const char *, ...))
 #define crt_strncpy ORIG(0x00490b20, char *(__cdecl *)(char *, const char *, u32))
 #define ObjectList_Count ORIG(0x004868a0, s32(__fastcall *)(u8 *))
-#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 **))
+#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 *P32 *))
 #define ObjectList_RemoveAndDelete ORIG(0x00486970, u8(__thiscall *)(u8 *, u8 *))
 #define g_Objects ((u8 *)0x004b2540)
 #define ShipInput_Clear_ ORIG(0x00410440, void(__fastcall *)(u8 *))
@@ -40,8 +40,8 @@
 #define PCF_dtor ORIG(0x004291d0, void(__fastcall *)(u8 *))
 #define Joystick_GetThrottlePercent_ ORIG(0x00429320, s32(__cdecl *)(void))
 #define g_FrameTime GLOBAL(0x004ab280, s32)
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
-#define g_Mission GLOBAL(0x004a41ac, u8 *)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
+#define g_Mission GLOBAL(0x004a41ac, u8 *P32)
 #define g_KeyScanCode GLOBAL(0x004a9b80, s32)
 #define g_KeyModifiers GLOBAL(0x004a9b84, u32)
 #define KEY(sc) B(0x004b2180 + (sc))
@@ -156,7 +156,7 @@ static s32 debug_kill(u8 *c, s32 *slot10) {
     s32 cnt = ObjectList_Count(g_Objects);
     if (cnt <= 0) return 0;
     for (*slot10 = cnt; *slot10; --*slot10) {
-      u8 *it = cur, *o = cur ? PTR(cur, 0x10) : 0;
+      u8 *P32 it = cur, *o = cur ? PTR(cur, 0x10) : 0;
       if (!o) o = ObjectList_Next(g_Objects, &it);
       cur = o;
       if (prev) { ObjectList_RemoveAndDelete(g_Objects, prev); prev = 0; }
@@ -391,6 +391,7 @@ const Hook playerctl_hooks[] = {
   {0x0042a4a0, (void *)PlayerControl_dtor, "PlayerControl_dtor"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test */
 typedef struct {
   u8 pad[0x10], ctrl[0x700], ship[0x100], type[0x80], otype[0x20], w[0x80], wt[0x40], dmg[0x10], inp[0x30], fac[0x20], obj[4][0x100], mission[0x10], heap[0x800];
@@ -455,10 +456,10 @@ static void p_build(PSide *S) {
   PTR(S->w, 8) = S->wt; U8(S->wt, 0x2c) = (u8)prnd(0, 1);
   I32(S->w, 0x5c) = prnd(0, 1);
   PTR(S->w, 0x68) = prnd(0, 1) ? S->obj[prnd(0, 3)] : 0;
-  *(void ***)S->dmg = g_vt_pdmg;
-  *(void ***)S->otype = g_vt_ptype;
+  *(void *P32 *P32 *)S->dmg = g_vt_pdmg;
+  *(void *P32 *P32 *)S->otype = g_vt_ptype;
   for (int i = 0; i < 4; i++) {
-    *(void ***)S->obj[i] = g_vt_pobj;
+    *(void *P32 *P32 *)S->obj[i] = g_vt_pobj;
     PTR(S->obj[i], 0x10) = prnd(0, 2) ? 0 : S->obj[prnd(0, 3)];
     PTR(S->obj[i], 0x24) = S->otype;
     I32(S->obj[i], 0x70) = prnd(-1, 1);
@@ -549,7 +550,7 @@ static int t_player(void) {
       g_psd = s; g_pln[s] = 0; g_pheap[s] = 0; g_ppos[s] = 0;
       u32 q = 0;
       for (int i = 0; i < NPREG; i++) for (u32 j = 0; j < g_preg[i].len; j++) *(u8 *)(g_preg[i].at + j) = gval[q++];
-      GLOBAL(0x004ab280, s32) = ft; GLOBAL(0x004ab3c0, u8 *) = S->ship; GLOBAL(0x004a41ac, u8 *) = S->mission;
+      GLOBAL(0x004ab280, s32) = ft; GLOBAL(0x004ab3c0, u8 *P32) = S->ship; GLOBAL(0x004a41ac, u8 *P32) = S->mission;
       r[s] = p_op(op, s, S, a);
       q = 0;
       for (int i = 0; i < NPREG; i++) for (u32 j = 0; j < g_preg[i].len; j++) gres[s][q++] = *(u8 *)(g_preg[i].at + j);
@@ -582,3 +583,6 @@ static int t_player(void) {
   return bad;
 }
 const Test playerctl_tests[] = {{"players", t_player}, {0}};
+#else
+const Test playerctl_tests[] = {{0}};
+#endif

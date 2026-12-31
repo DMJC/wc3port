@@ -28,8 +28,8 @@
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U32(p, o) (*(u32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(p) (*(void ***)(p))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(p) (*(void *P32 *P32 *)(p))
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
 #define Mem_Alloc ORIG(0x00480b0b, u8 *(__cdecl *)(u32))
@@ -72,9 +72,9 @@
 #define g_VelB ((s32 *)0x004b1790)
 #define g_HitTime GLOBAL(0x004b176c, s32)
 #define g_ZeroVec ((s32 *)0x004b1938)
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
-#define g_Terrain GLOBAL(0x004a2708, u8 *)
-#define g_CollList GLOBAL(0x004a2704, u8 *)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
+#define g_Terrain GLOBAL(0x004a2708, u8 *P32)
+#define g_CollList GLOBAL(0x004a2704, u8 *P32)
 #define g_FrameTime GLOBAL(0x004ab280, s32)
 #define g_PlayerOwnedCollide GLOBAL(0x004a2ca0, u8)
 #define g_HitResult GLOBAL(0x004a57fc, u8)
@@ -833,6 +833,7 @@ const Hook collide_hooks[] = {
   {0x00448c00, (void *)CollisionList_Process, "CollisionList_Process"}, {0x0045bef0, (void *)Terrain_RemoveObject, "FUN_0045bef0"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-tests */
 static s32 fr(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
 static int g_csd;
@@ -1086,7 +1087,7 @@ static void c_build(CSide *s) {
     if (k == 2) rvec((s32 *)(e + 0x24), 0x2000);
   }
   for (int i = 0; i < 6; i++) {
-    *(void ***)s->type[i] = g_ctvt;
+    *(void *P32 *P32 *)s->type[i] = g_ctvt;
     PTR(s->type[i], 0x28) = s->elist[i];
     PTR(s->elist[i], 0) = s->ext[2 * i];
     I32(s->elist[i], 0x10) = fr(0, 3) ? fr(0x100, 0x7fff) : fr(0x8000, 0x20000);
@@ -1094,7 +1095,7 @@ static void c_build(CSide *s) {
   }
   for (int i = 0; i <= CNO; i++) {
     u8 *o = i < CNO ? s->obj[i] : s->ter;
-    *(void ***)o = g_cvt;
+    *(void *P32 *P32 *)o = g_cvt;
     PTR(o, 0x10) = i + 1 < CNO ? s->obj[i + 1] : 0;
     I32(o, 0x18) = fr(0, 4) != 0;
     static const u8 fl[8] = {0, 0x0e, 0x2e, 0x6e, 0xde, 0x5e, 0x0f, 0x20};
@@ -1230,3 +1231,6 @@ static int t_coll(void) {
   return bad;
 }
 const Test collide_tests[] = {{"extents", t_ext}, {"collision grid / list", t_coll}, {0}};
+#else
+const Test collide_tests[] = {{0}};
+#endif

@@ -42,10 +42,64 @@ SA_CDECL void *sa_new(u32 n) { return ((void *(__cdecl *)(u32, u32))0x00480afb)(
 SA_CDECL void sa_delete(void *p) { ((void(__cdecl *)(void *))0x00480c92)(p); }
 
 /* ---- formatted output */
+#if defined(__x86_64__)
+/* MSVC's formats on the 64-bit build: l is 32 bits, I64 and ll 64; a string
+   or pointer argument is a 32-bit address (the port passes some as u32: the
+   rest of an 8-byte vararg slot may be garbage) */
+static int vformat(char *out, size_t size, const char *f, va_list ap) {
+  size_t n = 0;
+  char spec[32], tmp[512];
+  while (*f) {
+    if (*f != '%') { if (n + 1 < size) out[n] = *f; n++; f++; continue; }
+    const char *s = f++;
+    int k = 0, wide = 0;
+    spec[k++] = '%';
+    while (*f && strchr("-+ #0", *f) && k < 20) spec[k++] = *f++;
+    if (*f == '*') { k += snprintf(spec + k, sizeof spec - k, "%d", va_arg(ap, int)); f++; }
+    else while (*f >= '0' && *f <= '9' && k < 24) spec[k++] = *f++;
+    if (*f == '.') {
+      spec[k++] = *f++;
+      if (*f == '*') { k += snprintf(spec + k, sizeof spec - k, "%d", va_arg(ap, int)); f++; }
+      else while (*f >= '0' && *f <= '9' && k < 28) spec[k++] = *f++;
+    }
+    for (;;) {   /* the size: h, l (32 bits), ll / I64 (64), L */
+      if (*f == 'h' || *f == 'l' || *f == 'L' || *f == 'w') { if (f[0] == 'l' && f[1] == 'l') { wide = 1; f++; } f++; }
+      else if (f[0] == 'I' && f[1] == '6' && f[2] == '4') { wide = 1; f += 3; }
+      else if (f[0] == 'I' && f[1] == '3' && f[2] == '2') f += 3;
+      else break;
+    }
+    char c = *f ? *f++ : 0;
+    int m = 0;
+    switch (c) {
+      case 'd': case 'i': case 'u': case 'o': case 'x': case 'X': case 'c':
+        if (wide && c != 'c') { spec[k++] = 'l'; spec[k++] = 'l'; spec[k++] = c; spec[k] = 0; m = snprintf(tmp, sizeof tmp, spec, va_arg(ap, long long)); }
+        else { spec[k++] = c; spec[k] = 0; m = snprintf(tmp, sizeof tmp, spec, va_arg(ap, int)); }
+        break;
+      case 's': { spec[k++] = 's'; spec[k] = 0; const char *str = (const char *)(unsigned long)(u32)va_arg(ap, unsigned long);
+                  m = snprintf(tmp, sizeof tmp, spec, str ? str : "(null)"); break; }
+      case 'p': m = snprintf(tmp, sizeof tmp, "%08X", (u32)va_arg(ap, unsigned long)); break;
+      case 'n': *(int *)(unsigned long)(u32)va_arg(ap, unsigned long) = (int)n; break;
+      case 'e': case 'E': case 'f': case 'g': case 'G': case 'a': case 'A':
+        spec[k++] = c; spec[k] = 0; m = snprintf(tmp, sizeof tmp, spec, va_arg(ap, double)); break;
+      case '%': tmp[0] = '%'; m = 1; break;
+      default: m = (int)(f - s); if (m > (int)sizeof tmp - 1) m = sizeof tmp - 1; memcpy(tmp, s, m); break;
+    }
+    if (m > (int)sizeof tmp - 1) m = sizeof tmp - 1;
+    for (int i = 0; i < m; i++) { if (n + 1 < size) out[n] = tmp[i]; n++; }
+  }
+  if (size) out[n < size ? n : size - 1] = 0;
+  return (int)n;
+}
+SA_CDECL int sa_vsprintf(char *b, const char *f, va_list ap) { return vformat(b, 0x7fffffff, f, ap); }
+SA_CDECL int sa_sprintf(char *b, const char *f, ...) { va_list ap; va_start(ap, f); int r = vformat(b, 0x7fffffff, f, ap); va_end(ap); return r; }
+SA_CDECL int sa_printf(const char *f, ...) { char b[4096]; va_list ap; va_start(ap, f); vformat(b, sizeof b, f, ap); va_end(ap); sa_log("%s", b); return 0; }
+SA_CDECL int sa_fprintf(FILE *fp, const char *f, ...) { char b[4096]; va_list ap; va_start(ap, f); int r = vformat(b, sizeof b, f, ap); va_end(ap); fputs(b, fp); return r; }
+#else
 SA_CDECL int sa_sprintf(char *b, const char *f, ...) { va_list ap; va_start(ap, f); int r = vsprintf(b, f, ap); va_end(ap); return r; }
 SA_CDECL int sa_vsprintf(char *b, const char *f, va_list ap) { return vsprintf(b, f, ap); }
 SA_CDECL int sa_printf(const char *f, ...) { va_list ap; va_start(ap, f); sa_vlog(f, ap); va_end(ap); return 0; }
 SA_CDECL int sa_fprintf(FILE *fp, const char *f, ...) { va_list ap; va_start(ap, f); int r = vfprintf(fp, f, ap); va_end(ap); return r; }
+#endif
 SA_CDECL int sa_sscanf(const char *s, const char *f, ...) { va_list ap; va_start(ap, f); int r = vsscanf(s, f, ap); va_end(ap); return r; }
 
 /* ---- files (stdio) */
@@ -101,7 +155,7 @@ SA_CDECL char *sa_itoa(int v, char *buf, int radix) {
 SA_CDECL int sa_toupper(int c) { return c >= 'a' && c <= 'z' ? c - 32 : c; }
 SA_CDECL int sa_tolower(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
 SA_CDECL int sa_isctype(int c, int mask) {   /* _pctype (its pointer at 4a80e0) for -1..255 */
-  if ((u32)(c + 1) <= 0x100) return G(0x004a80e0, u16 *)[c] & mask;
+  if ((u32)(c + 1) <= 0x100) return ((u16 *)(unsigned long)G(0x004a80e0, u32))[c] & mask;   /* (a 4-byte pointer) */
   return 0;
 }
 
@@ -118,6 +172,9 @@ s64 __stdcall sa_alldiv(s64 a, s64 b) { return a / b; }
 s64 __stdcall sa_allmul(s64 a, s64 b) { return (s64)((u64)a * (u64)b); }
 u64 __stdcall sa_aulldiv(u64 a, u64 b) { return a / b; }
 u64 __stdcall sa_aullrem(u64 a, u64 b) { return a % b; }
+#if defined(__x86_64__)   /* (x87-stack conventions: only the original's code called these) */
+void sa_ftol(void) { sa_fatal("_ftol called"); }
+#else
 __attribute__((naked)) void sa_ftol(void) {
   __asm__ volatile(
       "pushl %ebp\n\tmovl %esp, %ebp\n\tsubl $12, %esp\n\t"
@@ -125,7 +182,12 @@ __attribute__((naked)) void sa_ftol(void) {
       "fldcw -4(%ebp)\n\tfistpll -12(%ebp)\n\tfldcw -2(%ebp)\n\t"
       "movl -12(%ebp), %eax\n\tmovl -8(%ebp), %edx\n\tleave\n\tret");
 }
+#endif
 SA_CDECL double sa_floor(double x) { return floor(x); }
+#if defined(__x86_64__)
+void sa_cipow(void) { sa_fatal("_CIpow called"); }
+void sa_adj_fdiv_m32i(void) { sa_fatal("_adj_fdiv_m32i called"); }
+#else
 /* _CIpow: x in st1, y in st0, pow(x, y) left in st0 (one popped) */
 __attribute__((naked)) void sa_cipow(void) {
   __asm__ volatile("subl $16, %esp\n\tfstpl 8(%esp)\n\tfstpl (%esp)\n\tcall pow\n\taddl $16, %esp\n\tret");
@@ -135,6 +197,7 @@ __attribute__((naked)) void sa_cipow(void) {
 __attribute__((naked)) void sa_adj_fdiv_m32i(void) {
   __asm__ volatile("fidivl 4(%esp)\n\tret $4");
 }
+#endif
 SA_CDECL void sa_srand(u32 s) { G(0x004a834c, u32) = s; }
 SA_CDECL FILE *sa_fopen(const char *name, const char *mode) { return sa_fsopen(name, mode, 0x40); }
 SA_CDECL int sa_remove(const char *name) { char p[1024]; sa_path(name, p, sizeof p); return unlink(p) ? -1 : 0; }

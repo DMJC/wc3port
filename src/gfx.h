@@ -8,8 +8,8 @@
 #include "port.h"
 
 #pragma pack(push, 4)
-typedef struct Surface { u8 *pixels; s32 max_x, max_y, unk_0c; u8 *unk_10; } Surface;   /* /WC3/Gfx/Surface */
-typedef struct SurfaceClip { Surface *surface; s32 x0, y0, x1, y1; } SurfaceClip;
+typedef struct Surface { u8 *P32 pixels; s32 max_x, max_y, unk_0c; u8 *P32 unk_10; } Surface;   /* /WC3/Gfx/Surface */
+typedef struct SurfaceClip { Surface *P32 surface; s32 x0, y0, x1, y1; } SurfaceClip;
 #pragma pack(pop)
 
 s32 __cdecl Surface_PutPixel(SurfaceClip *c, s32 x, s32 y, u32 colour);
@@ -42,7 +42,7 @@ void __cdecl SurfaceClip_Free(SurfaceClip *c);
    its fade-to-colour state, depth-haze tables and shade tables. */
 #pragma pack(push, 4)
 typedef struct PaletteRange {      /* /WC3/Palette/PaletteRange: a shading ramp */
-  struct Palette *palette;
+  struct Palette *P32 palette;
   u8 unk_04[4];
   s32 first;
   u8 colour[3], pad0f;
@@ -50,26 +50,26 @@ typedef struct PaletteRange {      /* /WC3/Palette/PaletteRange: a shading ramp 
 } PaletteRange;
 typedef struct Palette {
   s16 count, first;          /* 0x00 entries in rgb, first index */
-  u8 *rgb;                   /* 0x04 current colours (6-bit) */
+  u8 *P32 rgb;                   /* 0x04 current colours (6-bit) */
   s32 palt_size;             /* 0x08 PALT chunk bytes */
-  u8 *blwh;                  /* 0x0c BLWH chunk (fade-to-white target) */
-  u8 *fade_delta;            /* 0x10 per-byte target - base */
+  u8 *P32 blwh;                  /* 0x0c BLWH chunk (fade-to-white target) */
+  u8 *P32 fade_delta;            /* 0x10 per-byte target - base */
   s16 fade_max_delta;        /* 0x14 */
   u8 fade_delta_valid, pad17;
   s32 fade_mode;             /* 0x18 -1 none, 0 base, 1 BLWH, 2 colour */
   u8 fade_r, fade_g, fade_b, pad1f;
-  s32 *haze_tables;          /* 0x20 D_HZ: haze_levels rows of haze_steps depths */
+  s32 *P32 haze_tables;          /* 0x20 D_HZ: haze_levels rows of haze_steps depths */
   s32 haze_levels;
-  s32 *haze_row;             /* 0x28 row picked by SelectFadeLevel */
+  s32 *P32 haze_row;             /* 0x28 row picked by SelectFadeLevel */
   s32 haze_steps, haze_bits; /* 0x2c */
   s32 shade_half;            /* 0x34 shade_levels << 8 */
   s32 shade_levels;          /* 0x38 */
-  u8 *palt;                  /* 0x3c PALT chunk (u16 first, u16 count, rgb) */
+  u8 *P32 palt;                  /* 0x3c PALT chunk (u16 first, u16 count, rgb) */
   s32 unk_40, shade_levels2; /* 0x40 */
   s32 range_count;           /* 0x48 */
-  PaletteRange *ranges;      /* 0x4c */
+  PaletteRange *P32 ranges;      /* 0x4c */
   s32 shade_table_count;     /* 0x50 */
-  u8 *shade_tables;          /* 0x54 FADE: 256-byte maps */
+  u8 *P32 shade_tables;          /* 0x54 FADE: 256-byte maps */
   s32 fade_shift, fade_one, fade_half;   /* 0x58 */
   s32 haze_near, haze_far;   /* 0x64 depth range of haze_row */
   s32 level_shift, level_limit;          /* 0x6c */

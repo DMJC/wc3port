@@ -19,9 +19,9 @@
 #define FLAGS ((u8 *)0x004aba08)
 #define REGS ((u8 *)0x004ab840)
 #define SHIP_COUNT GLOBAL(0x004a9ae0, s32)
-#define SHIPS GLOBAL(0x004a9ae4, u8 *)
+#define SHIPS GLOBAL(0x004a9ae4, u8 *P32)
 #define ARMORY_COUNT GLOBAL(0x004a9adc, s32)
-#define ARMORY GLOBAL(0x004a9b30, u8 *)
+#define ARMORY GLOBAL(0x004a9b30, u8 *P32)
 #define LO_SHIP GLOBAL(0x004b1870, s32)
 #define LANGUAGE GLOBAL(0x004a9720, s32)
 #define GAME_ID GLOBAL(0x0049f72c, s32)
@@ -123,9 +123,9 @@
 #define ArmoryItem_SetName ORIG(0x00460d30, void(__thiscall *)(u8 *, char *))
 #define ArmoryItem_SetSubLine ORIG(0x00460d70, void(__thiscall *)(u8 *, s32, char *))
 #define ArmoryItem_SetObject ORIG(0x00460dc0, void(__thiscall *)(u8 *, char *))
-#define k_FindFirstFileA (*(s32(__stdcall **)(const char *, void *))0x004b5350)
-#define k_FindNextFileA (*(s32(__stdcall **)(s32, void *))0x004b5330)
-#define k_FindClose (*(s32(__stdcall **)(s32))0x004b5354)
+#define k_FindFirstFileA NAT(*(s32(__stdcall *P32 *)(const char *, void *))0x004b5350)
+#define k_FindNextFileA NAT(*(s32(__stdcall *P32 *)(s32, void *))0x004b5330)
+#define k_FindClose NAT(*(s32(__stdcall *P32 *)(s32))0x004b5354)
 /* the hooks, called through their original addresses */
 #define X_FindClose ORIG(0x00409840, void(__fastcall *)(u8 *))
 #define X_FindFirst ORIG(0x00409860, s32(__thiscall *)(u8 *, const char *))
@@ -221,7 +221,13 @@ s32 __cdecl SaveIndex_Rebuild(void) {
 /* (int)log10(n) + 1, as the original's x87 code and _ftol */
 static s32 digits(s32 n) {
   s32 r;
+#if defined(__x86_64__)   /* (the same x87 operations; fisttp truncates as _ftol) */
+  s64 q;
+  __asm__ volatile("fldlg2\n\tfildl %1\n\tfyl2x\n\tfisttpll %0" : "=m"(q) : "m"(n) : "memory");
+  r = (s32)q;
+#else
   __asm__ volatile("fldlg2\n\tfildl %1\n\tfyl2x\n\tcalll *%2" : "=a"(r) : "m"(n), "r"(0x00491110) : "edx", "memory", "cc");
+#endif
   return r + 1;
 }
 /* "0000000N": the slot's file name, the number right-aligned */
@@ -307,7 +313,7 @@ s32 __cdecl SaveGame_Save(s32 slot, char *desc) {
   IffFile_WriteChunkStart(w, T_HARD);
   for (s32 i = 0; i < SHIP_COUNT; i++) {
     u8 *s = GameShips_Get(i);
-    File_Write(w, *(u8 **)(s + 8), (u32)I32(s, 4) << 5);
+    File_Write(w, *(u8 *P32 *)(s + 8), (u32)I32(s, 4) << 5);
     File_WriteLong(w, (u32)I32(s, 0));
   }
   File_WriteLong(w, (u32)LO_SHIP);
@@ -472,7 +478,7 @@ s32 __cdecl SaveGame_Load(s32 slot) {
   if (IffFile_FindChunk(r, T_HARD, 0)) {
     for (s32 i = 0; i < SHIP_COUNT; i++) {
       u8 *s = GameShips_Get(i);
-      File_Read(r, *(u8 **)(s + 8), I32(s, 4) << 5);
+      File_Read(r, *(u8 *P32 *)(s + 8), I32(s, 4) << 5);
       I32(s, 0) = File_ReadLong(r);
     }
     LO_SHIP = File_ReadLong(r);
@@ -555,26 +561,26 @@ void __cdecl GameData_LoadShips(u8 *f) {
       if (IffFile_FindForm(f, Int_ToTag4(j), 0)) {
         if (IffFile_FindChunk(f, T_STAT, 0)) {
           s32 v = File_ReadLong(f);
-          I32(*(u8 **)(SHIPS + o + 8) + q, 0x1c) = v;
+          I32(*(u8 *P32 *)(SHIPS + o + 8) + q, 0x1c) = v;
           skip_chunk(f);
         } else { File_Close(f); FatalError((const char *)0x0049fbec, SRC_GD, 0x14d); }
         if (IffFile_FindChunk(f, T_MASK, 0)) {
           s32 v = File_ReadLong(f);
-          I32(*(u8 **)(SHIPS + o + 8) + q, 0) = v;
+          I32(*(u8 *P32 *)(SHIPS + o + 8) + q, 0) = v;
           skip_chunk(f);
         } else { File_Close(f); FatalError((const char *)0x0049fbac, SRC_GD, 0x157); }
         if (IffFile_FindChunk(f, T_MAX, 0)) {
           s32 v = File_ReadLong(f);
-          I32(*(u8 **)(SHIPS + o + 8) + q, 4) = v;
+          I32(*(u8 *P32 *)(SHIPS + o + 8) + q, 4) = v;
           skip_chunk(f);
         } else { File_Close(f); FatalError((const char *)0x0049fb74, SRC_GD, 0x161); }
         if (IffFile_FindChunk(f, T_CORD, 0)) {
           s32 v = File_ReadLong(f);
-          I32(*(u8 **)(SHIPS + o + 8) + q, 0x10) = v;
+          I32(*(u8 *P32 *)(SHIPS + o + 8) + q, 0x10) = v;
           v = File_ReadLong(f);
-          I32(*(u8 **)(SHIPS + o + 8) + q, 0x14) = v;
+          I32(*(u8 *P32 *)(SHIPS + o + 8) + q, 0x14) = v;
           v = File_ReadLong(f);
-          I32(*(u8 **)(SHIPS + o + 8) + q, 0x18) = v;
+          I32(*(u8 *P32 *)(SHIPS + o + 8) + q, 0x18) = v;
           skip_chunk(f);
         }
       } else {
@@ -711,9 +717,9 @@ void __cdecl GameData_Free(void) {
 #define SG_LOADED GLOBAL(0x0049ff08, s32)
 #define MUTE GLOBAL(0x0049f280, s32)
 #define SFX_VOL GLOBAL(0x0049f278, s32)
-#define EVQ GLOBAL(0x004a7b48, u8 *)
-#define SURFACE GLOBAL(0x0049f97c, u8 *)
-#define FONTS GLOBAL(0x004a95d0, u8 *)
+#define EVQ GLOBAL(0x004a7b48, u8 *P32)
+#define SURFACE GLOBAL(0x0049f97c, u8 *P32)
+#define FONTS GLOBAL(0x004a95d0, u8 *P32)
 #define COL_HI ((const u8 *)0x004aa650)
 #define COL_LO ((const u8 *)0x004aa750)
 #define ListGump_ctor ORIG(0x00414ee0, void(__thiscall *)(u8 *, s32, s32, s32, s32))
@@ -732,7 +738,7 @@ void __cdecl GameData_Free(void) {
 #define SAVE_SAVE ORIG(0x00408830, s32(__cdecl *)(s32, char *))
 
 static void click(u32 id) { if (!MUTE) SoundBank_Play(SOUNDS, id, 0x8000, SFX_VOL, 0); }
-static char *row_at(u8 *g, s32 i) { return *(char **)(g + 0xa8) + I32(g, 0xac) * i; }
+static char *row_at(u8 *g, s32 i) { return *(char *P32 *)(g + 0xa8) + I32(g, 0xac) * i; }
 static void copy_row(char *d, const char *s, u32 n) { for (u32 k = 0; k < n; k++) d[k] = s[k]; }
 /* the "saved" / "loaded" message gone (1) */
 static int clear_notice(u8 *g) {
@@ -771,7 +777,7 @@ u8 *__thiscall SaveGameGump_ctor(u8 *g, s32 a1, s32 a2, s32 a3) {
   IffFile_ctor(iff);
   I32(g, 0xb0) = 0x65;
   I32(g, 0xac) = 0x15;
-  *(char **)(g + 0xa8) = Mem_Alloc(0x849);
+  *(char *P32 *)(g + 0xa8) = Mem_Alloc(0x849);
   Path_Build(path, 0, S_NDX, S_WSG);
   if (!File_Exists(path) && !X_RebuildIndex()) I32(g, 0x11c) = 1;
   if (I32(g, 0x11c) == -1) {
@@ -816,12 +822,12 @@ u8 *__thiscall SaveGameGump_Destroy(u8 *g, u32 flags) {
 static void say(const char *fmt, int big, s32 x, s32 y) {
   char b[0x40];
   crt_sprintf(b, fmt);
-  Font_DrawString(SURFACE, x, y, *(u8 **)(FONTS + (big ? 0x18 : 0x1c)), b, COL_HI);
+  Font_DrawString(SURFACE, x, y, *(u8 *P32 *)(FONTS + (big ? 0x18 : 0x1c)), b, COL_HI);
 }
 static void say_n(const char *fmt, s32 n, s32 x, s32 y) {
   char b[0x40];
   crt_sprintf(b, fmt, n);
-  Font_DrawString(SURFACE, x, y, *(u8 **)(FONTS + 0x1c), b, COL_HI);
+  Font_DrawString(SURFACE, x, y, *(u8 *P32 *)(FONTS + 0x1c), b, COL_HI);
 }
 /* 0040a030 */
 void __thiscall SaveGameGump_Draw(u8 *g, s32 a, s32 b) {
@@ -875,7 +881,7 @@ void __thiscall SaveGameGump_Draw(u8 *g, s32 a, s32 b) {
     else if (LANGUAGE == 0) crt_sprintf(line, (const char *)0x004a059c);   /* (an empty slot) */
     else if (LANGUAGE == 2) crt_sprintf(line, (const char *)0x004a0594);
     else if (LANGUAGE == 1) crt_sprintf(line, (const char *)0x004a058c);
-    Font_DrawString(SURFACE, x, y, *(u8 **)(g + 0xa0), line, I32(g, 0xb4) == i ? COL_HI : COL_LO);
+    Font_DrawString(SURFACE, x, y, *(u8 *P32 *)(g + 0xa0), line, I32(g, 0xb4) == i ? COL_HI : COL_LO);
     y += I32(g, 0xa4) + 1;
   }
   op_delete(line);
@@ -886,7 +892,7 @@ void __thiscall SaveGameGump_Draw(u8 *g, s32 a, s32 b) {
 void __thiscall SaveGameGump_OnMessage(u8 *g, u8 *ev) {
   if (I32(ev, 0xc) != -1) return;
   s32 t = I32(ev, 4);
-  if (t != 9 && t != 10) { (*(void(__thiscall **)(u8 *, u8 *))(*(u8 **)g + 0x50))(g, ev); return; }
+  if (t != 9 && t != 10) { NAT(*(void(__thiscall *P32 *)(u8 *, u8 *))(*(u8 *P32 *)g + 0x50))(g, ev); return; }
   if (clear_notice(g)) return;
   s32 vis = I32(g, 0xbc), n = I32(ev, 8);
   if (!vis || n < 0) return;
@@ -1013,6 +1019,7 @@ const Hook savegame_hooks[] = {
   {0x0040ace0, (void *)SaveGameGump_OnKey, "SaveGameGump_OnKey"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: the file layer stubbed (nothing reaches the disk), the chunk
    reads answered by tag, the find-file calls redirected through the
    import slots. */
@@ -1110,7 +1117,7 @@ static s32 sg_tag(u32 ecx, const u32 *a) { sg_mix(a[0]); return (s32)(0x30303030
 static s32 sg_init(u32 ecx, const u32 *a) {   /* LoadoutShip_Init: its hardpoint array set */
   sg_mix((ecx - (u32)g_sg_heap) + 3 * a[0] + 5 * a[1] + 7 * a[2]);
   I32(ecx, 4) = (s32)a[0];
-  *(u8 **)(ecx + 8) = g_sg_hp[((ecx - (u32)g_sg_heap) / 0x2c) & 7][0];
+  *(u8 *P32 *)(ecx + 8) = g_sg_hp[((ecx - (u32)g_sg_heap) / 0x2c) & 7][0];
   return 0;
 }
 static s32 sg_obj(u32 ecx, const u32 *a) { sg_mix(ecx - (u32)g_sg_heap); return 0; }
@@ -1166,9 +1173,9 @@ static s32 sg_vcall(u32 ecx, const u32 *a) { sg_mix(sg_canon(ecx) + 3 * sg_canon
 static void sg_gump_init(void) {
   u8 *g = g_sg_g;
   for (int k = 0; k < 0x120; k += 4) *(u32 *)(g + k) = sg_word();
-  *(void ***)g = g_sg_vt;
+  *(void *P32 *P32 *)g = g_sg_vt;
   I32(g, 0xa0) = (s32)sg_word(); I32(g, 0xa4) = (s32)sg_r(5, 12);
-  *(u8 **)(g + 0xa8) = g_sg_buf; I32(g, 0xac) = 0x15;
+  *(u8 *P32 *)(g + 0xa8) = g_sg_buf; I32(g, 0xac) = 0x15;
   { u32 k = sg_rand() % 3; I32(g, 0xb0) = k == 0 ? 0x65 : k == 1 ? (s32)sg_r(0, 10) : (s32)sg_r(0, 0x65); }
   I32(g, 0xbc) = (s32)sg_r(0, 8);
   I32(g, 0xb8) = (s32)sg_r(0, (u32)I32(g, 0xb0));
@@ -1265,7 +1272,7 @@ static int t_savegame(void) {
       SHIPS = sg_rand() & 3 ? g_sg_heap + 4 : 0; ARMORY = sg_rand() & 3 ? g_sg_heap + 0x404 : 0;
       *(s32 *)g_sg_heap = (s32)sg_r(0, 6); *(s32 *)(g_sg_heap + 0x400) = (s32)sg_r(0, 6);
       for (int sh = 0; sh < 8; sh++) {
-        I32(g_sg_ships[sh], 0) = (s32)sg_r(0, 1); I32(g_sg_ships[sh], 4) = (s32)sg_r(0, 8); *(u8 **)(g_sg_ships[sh] + 8) = g_sg_hp[sh][0];
+        I32(g_sg_ships[sh], 0) = (s32)sg_r(0, 1); I32(g_sg_ships[sh], 4) = (s32)sg_r(0, 8); *(u8 *P32 *)(g_sg_ships[sh] + 8) = g_sg_hp[sh][0];
         for (int k = 0; k < 0x40; k++) ((u32 *)g_sg_hp[sh])[k] = sg_word();
       }
       for (int k = 0; k < 0x30; k++) { g_sg_pil[0][k] = (u8)sg_rand(); g_sg_pil[1][k] = (u8)sg_rand(); g_sg_pil[2][k] = (u8)sg_rand(); }
@@ -1281,7 +1288,7 @@ static int t_savegame(void) {
       sg_iff_init(g_sg_iff);
       for (int k = 0; k < ND; k++) { wd[k] = defs[k]; if (wd[k].addr == x) wd[k].addr = 0; }
       trace_begin(wd, ND);
-      *(void **)0x004b5350 = g_trace_thunks[ND - 4]; *(void **)0x004b5330 = g_trace_thunks[ND - 3]; *(void **)0x004b5354 = g_trace_thunks[ND - 2];
+      *(void *P32 *)0x004b5350 = g_trace_thunks[ND - 4]; *(void *P32 *)0x004b5330 = g_trace_thunks[ND - 3]; *(void *P32 *)0x004b5354 = g_trace_thunks[ND - 2];
       g_sg_vt[0x14] = g_trace_thunks[ND - 1];
       void *fn = s ? hk->fn : (void *)x;
       u32 ret = 0;
@@ -1325,3 +1332,6 @@ static int t_savegame(void) {
   return bad;
 }
 const Test savegame_tests[] = {{"savegames", t_savegame}, {0}};
+#else
+const Test savegame_tests[] = {{0}};
+#endif

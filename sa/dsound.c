@@ -23,7 +23,7 @@
 
 typedef struct { s32 refs; u8 *bytes; u32 size; } DsData;   /* (shared by duplicates) */
 typedef struct Dsb {
-  void **vt;
+  u32 vt;                         /* the vtable (the game reads 4-byte slots) */
   s32 refs;
   int primary;
   DsData *d;
@@ -36,7 +36,7 @@ typedef struct Dsb {
   int muted;                      /* sa_dsound_mute: plays silently */
   struct Dsb *next;
 } Dsb;
-typedef struct { void **vt; s32 refs; } Ds;
+typedef struct { u32 vt; s32 refs; } Ds;
 
 static u32 g_dev;
 static int g_rate = 48000;
@@ -110,7 +110,7 @@ static void set_format(Dsb *b, const u8 *wf) {
   b->bits = *(const u16 *)(wf + 14);
   if (!b->align) b->align = b->chans * b->bits / 8;
 }
-static SA_WINAPI s32 dsb_QueryInterface(Dsb *b, void *iid, void **out) { if (out) *out = 0; return (s32)0x80004002; }
+static SA_WINAPI s32 dsb_QueryInterface(Dsb *b, void *iid, u32 *out) { if (out) *out = 0; return (s32)0x80004002; }
 static SA_WINAPI u32 dsb_AddRef(Dsb *b) { return (u32)++b->refs; }
 static SA_WINAPI u32 dsb_Release(Dsb *b) {
   if (--b->refs > 0) return (u32)b->refs;
@@ -159,16 +159,16 @@ static SA_WINAPI s32 dsb_GetStatus(Dsb *b, u32 *st) {
   return 0;
 }
 static SA_WINAPI s32 dsb_Initialize(Dsb *b, void *ds, void *desc) { return (s32)0x88780082; }   /* DSERR_ALREADYINITIALIZED */
-static SA_WINAPI s32 dsb_Lock(Dsb *b, u32 off, u32 bytes, void **p1, u32 *n1, void **p2, u32 *n2, u32 flags) {
+static SA_WINAPI s32 dsb_Lock(Dsb *b, u32 off, u32 bytes, u32 *p1, u32 *n1, u32 *p2, u32 *n2, u32 flags) {   /* (pointers out in 4 bytes) */
   u32 size = b->d ? b->d->size : 0;
   if (!size) return (s32)0x80070057;
   if (flags & 1) { u32 w; dsb_GetCurrentPosition(b, 0, &w); off = w; }   /* DSBLOCK_FROMWRITECURSOR */
   if (flags & 2) bytes = size;                                           /* DSBLOCK_ENTIREBUFFER */
   if (off >= size || bytes > size) return (s32)0x80070057;
   u32 a = size - off < bytes ? size - off : bytes;
-  if (p1) *p1 = b->d->bytes + off;
+  if (p1) *p1 = (u32)(unsigned long)(b->d->bytes + off);
   if (n1) *n1 = a;
-  if (p2) *p2 = bytes > a ? b->d->bytes : 0;
+  if (p2) *p2 = bytes > a ? (u32)(unsigned long)b->d->bytes : 0;
   if (n2) *n2 = bytes - a;
   return 0;
 }
@@ -194,35 +194,37 @@ static SA_WINAPI s32 dsb_SetFrequency(Dsb *b, u32 f) { lock(); b->freq = f; unlo
 static SA_WINAPI s32 dsb_Stop(Dsb *b) { lock(); b->playing = 0; unlock(); return 0; }
 static SA_WINAPI s32 dsb_Unlock(Dsb *b, void *p1, u32 n1, void *p2, u32 n2) { return 0; }
 static SA_WINAPI s32 dsb_Restore(Dsb *b) { return 0; }
-static void *g_dsb_fns[] = {
+static void *const g_dsb_fns[] = {
   (void *)dsb_QueryInterface, (void *)dsb_AddRef, (void *)dsb_Release, (void *)dsb_GetCaps, (void *)dsb_GetCurrentPosition,
   (void *)dsb_GetFormat, (void *)dsb_GetVolume, (void *)dsb_GetPan, (void *)dsb_GetFrequency, (void *)dsb_GetStatus,
   (void *)dsb_Initialize, (void *)dsb_Lock, (void *)dsb_Play, (void *)dsb_SetCurrentPosition, (void *)dsb_SetFormat,
   (void *)dsb_SetVolume, (void *)dsb_SetPan, (void *)dsb_SetFrequency, (void *)dsb_Stop, (void *)dsb_Unlock, (void *)dsb_Restore,
 };
 
+/* the vtables as the game reads them: 4-byte entries */
+static u32 g_dsb_vt[sizeof g_dsb_fns / sizeof g_dsb_fns[0]];
 static Dsb *new_buf(int primary) {
   Dsb *b = calloc(1, sizeof *b);
-  b->vt = g_dsb_fns; b->refs = 1; b->primary = primary;
+  b->vt = (u32)(unsigned long)g_dsb_vt; b->refs = 1; b->primary = primary;
   b->rate = 22050; b->bits = 16; b->chans = 2; b->align = 4;
   set_gains(b);
   return b;
 }
 
 /* ---- IDirectSound */
-static SA_WINAPI s32 ds_QueryInterface(Ds *d, void *iid, void **out) { if (out) *out = 0; return (s32)0x80004002; }
+static SA_WINAPI s32 ds_QueryInterface(Ds *d, void *iid, u32 *out) { if (out) *out = 0; return (s32)0x80004002; }
 static SA_WINAPI u32 ds_AddRef(Ds *d) { return (u32)++d->refs; }
 static SA_WINAPI u32 ds_Release(Ds *d) {
   if (--d->refs > 0) return (u32)d->refs;
   free(d);
   return 0;
 }
-static SA_WINAPI s32 ds_CreateSoundBuffer(Ds *d, const u32 *desc, Dsb **out, void *outer) {
+static SA_WINAPI s32 ds_CreateSoundBuffer(Ds *d, const u32 *desc, u32 *out, void *outer) {
   if (!desc || !out) return (s32)0x80070057;
   int primary = (desc[1] & 1) != 0;   /* DSBCAPS_PRIMARYBUFFER */
   Dsb *b = new_buf(primary);
   if (!primary) {
-    set_format(b, (const u8 *)desc[4]);
+    set_format(b, (const u8 *)(unsigned long)desc[4]);
     b->d = calloc(1, sizeof *b->d);
     b->d->refs = 1;
     b->d->size = desc[2];
@@ -230,7 +232,7 @@ static SA_WINAPI s32 ds_CreateSoundBuffer(Ds *d, const u32 *desc, Dsb **out, voi
     if (b->bits == 8) memset(b->d->bytes, 0x80, desc[2]);
     lock(); b->next = g_bufs; g_bufs = b; unlock();
   }
-  *out = b;
+  *out = (u32)(unsigned long)b;
   return 0;
 }
 static SA_WINAPI s32 ds_GetCaps(Ds *d, u32 *caps) {
@@ -240,7 +242,7 @@ static SA_WINAPI s32 ds_GetCaps(Ds *d, u32 *caps) {
   caps[0] = sz;
   return 0;
 }
-static SA_WINAPI s32 ds_DuplicateSoundBuffer(Ds *d, Dsb *src, Dsb **out) {
+static SA_WINAPI s32 ds_DuplicateSoundBuffer(Ds *d, Dsb *src, u32 *out) {
   if (!src || !out || src->primary) return (s32)0x80070057;
   Dsb *b = new_buf(0);
   b->rate = src->rate; b->bits = src->bits; b->chans = src->chans; b->align = src->align;
@@ -248,7 +250,7 @@ static SA_WINAPI s32 ds_DuplicateSoundBuffer(Ds *d, Dsb *src, Dsb **out) {
   set_gains(b);
   b->d = src->d; b->d->refs++;
   lock(); b->next = g_bufs; g_bufs = b; unlock();
-  *out = b;
+  *out = (u32)(unsigned long)b;
   return 0;
 }
 static SA_WINAPI s32 ds_SetCooperativeLevel(Ds *d, u32 hwnd, u32 level) { return 0; }
@@ -256,7 +258,7 @@ static SA_WINAPI s32 ds_Compact(Ds *d) { return 0; }
 static SA_WINAPI s32 ds_GetSpeakerConfig(Ds *d, u32 *c) { if (c) *c = 4; return 0; }   /* DSSPEAKER_STEREO */
 static SA_WINAPI s32 ds_SetSpeakerConfig(Ds *d, u32 c) { return 0; }
 static SA_WINAPI s32 ds_Initialize(Ds *d, void *guid) { return (s32)0x88780082; }
-static void *g_ds_fns[] = {
+static void *const g_ds_fns[] = {
   (void *)ds_QueryInterface, (void *)ds_AddRef, (void *)ds_Release, (void *)ds_CreateSoundBuffer, (void *)ds_GetCaps,
   (void *)ds_DuplicateSoundBuffer, (void *)ds_SetCooperativeLevel, (void *)ds_Compact, (void *)ds_GetSpeakerConfig,
   (void *)ds_SetSpeakerConfig, (void *)ds_Initialize,
@@ -284,12 +286,15 @@ static int open_device(void) {
   SDL_PauseAudioDevice(g_dev, 0);
   return 1;
 }
-SA_WINAPI s32 ds_DirectSoundCreate(void *guid, void **out, void *outer) {
+static u32 g_ds_vt[sizeof g_ds_fns / sizeof g_ds_fns[0]];
+SA_WINAPI s32 ds_DirectSoundCreate(void *guid, u32 *out, void *outer) {
   if (out) *out = 0;
   if (sa_env("WC3SA_NOSOUND") || !open_device()) return (s32)0x80004005;
+  for (u32 i = 0; i < sizeof g_ds_vt / 4; i++) g_ds_vt[i] = (u32)(unsigned long)g_ds_fns[i];
+  for (u32 i = 0; i < sizeof g_dsb_vt / 4; i++) g_dsb_vt[i] = (u32)(unsigned long)g_dsb_fns[i];
   Ds *d = calloc(1, sizeof *d);
-  d->vt = g_ds_fns; d->refs = 1;
-  *out = d;
+  d->vt = (u32)(unsigned long)g_ds_vt; d->refs = 1;
+  *out = (u32)(unsigned long)d;
   return 0;
 }
 void *sa_dsound_create_fn(void) { return (void *)ds_DirectSoundCreate; }

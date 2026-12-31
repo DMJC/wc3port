@@ -12,7 +12,7 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U32(p, o) (*(u32 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
 #define Mem_Alloc ORIG(0x00480b0b, u8 *(__cdecl *)(u32))
@@ -169,6 +169,7 @@ const Hook radioset_hooks[] = {
   {0x004326a0, (void *)SoundSetCache_FreeAll, "SoundSetCache_FreeAll"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test: random caches of either kind in a side heap */
 typedef struct {
   u8 cache[8], iff[0xa0], stream[0x100];
@@ -306,3 +307,6 @@ static int t_radioset(void) {
   return bad;
 }
 const Test radioset_tests[] = {{"radio sets", t_radioset}, {0}};
+#else
+const Test radioset_tests[] = {{0}};
+#endif

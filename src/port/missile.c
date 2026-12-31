@@ -23,8 +23,8 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(p) (*(void ***)(p))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(p) (*(void *P32 *P32 *)(p))
 #define SHL(x, n) ((s32)((u32)(x) << (n)))
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
@@ -44,7 +44,7 @@
 #define ObjRef_Set ORIG(0x0048cb40, void(__thiscall *)(u8 *, u8 *))
 #define ObjRef_Clear ORIG(0x0048cb20, void(__fastcall *)(u8 *))
 #define ObjectList_Count ORIG(0x004868a0, s32(__fastcall *)(u8 *))
-#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 **))
+#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 *P32 *))
 #define Ship_GetInput ORIG(0x0046c1d0, u8 *(__fastcall *)(u8 *))
 #define Matrix3_Copy ORIG(0x0046e130, void(__thiscall *)(u8 *, const u8 *))
 #define Matrix3_ctor ORIG(0x0046e0c0, void(__fastcall *)(u8 *))
@@ -95,14 +95,14 @@
 
 #define g_ObjectList ((u8 *)0x004b2540)
 #define g_TypeRegistry ((u8 *)0x004ab360)
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
 #define g_FrameTime GLOBAL(0x004ab280, s32)
 #define g_ErrorMsg ((char *)0x004aa2a8)
 #define g_MissileMatrix ((u8 *)0x004b0998)
 #define g_MissilePos ((s32 *)0x004b0988)
 #define g_MissileTargetPos ((s32 *)0x004b0978)
-#define g_MissileLauncher GLOBAL(0x004b09bc, u8 *)
-#define g_MissileTarget GLOBAL(0x004b09c0, u8 *)
+#define g_MissileLauncher GLOBAL(0x004b09bc, u8 *P32)
+#define g_MissileTarget GLOBAL(0x004b09c0, u8 *P32)
 #define g_RearAspectCos GLOBAL(0x004b0994, s32)
 #define VT_DYNF 0x0049c050
 #define VT_MDYNF 0x0049c938
@@ -589,7 +589,7 @@ u8 *__fastcall Missile_Reacquire(u8 *m) {
   u8 *best = 0, *o = 0;
   s32 bd = 0x3ffffffb;
   for (s32 n = ObjectList_Count(g_ObjectList); n > 0; n--) {
-    u8 *c = o;
+    u8 *P32 c = o;
     if (o && PTR(o, 0x10)) c = PTR(o, 0x10);
     else c = ObjectList_Next(g_ObjectList, &c);
     o = c;
@@ -644,6 +644,7 @@ const Hook missile_hooks[] = {
   {0x0043b160, (void *)Missile_InSeekerCone, "Missile_InSeekerCone"}, {0x0043b210, (void *)Missile_SetCommand, "Missile_SetCommand"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test: every routine against the original on random missiles,
    targets and launchers; the matrix / vector math runs for real, the
    rest is recorded */
@@ -741,14 +742,14 @@ static void m_pos(u8 *o, const u8 *near, s32 sc) { for (int k = 0; k < 3; k++) I
 static void m_build(MSide *S) {
   rng_fill(S, sizeof(MSide));
   u8 *m = S->m, *t = S->t, *f = S->f, *d = S->d, *w = S->w, *sh = S->ship;
-  *(void ***)m = g_movt;
+  *(void *P32 *P32 *)m = g_movt;
   for (int k = 0; k < 3; k++) I32(sh, 0x28 + 4 * k) = mrnd(-0x100000, 0x100000);
   m_rot(sh + 0x34);
   for (int o = 0x58; o < 0x64; o += 4) I32(sh, o) = mrnd(-0x4000, 0x4000);
   m_pos(m, sh, mrnd(8, 18)); m_rot(m + 0x34);
   for (int o = 0x58; o < 0x64; o += 4) I32(m, o) = mrnd(-0x4000, 0x4000);
   U8(m, 0x1c) = (u8)rng_next();
-  PTR(m, 0x20) = S->appr; *(void ***)S->appr = g_mavt; U8(S->appr, 0xc) = (u8)mrnd(0, 1);
+  PTR(m, 0x20) = S->appr; *(void *P32 *P32 *)S->appr = g_mavt; U8(S->appr, 0xc) = (u8)mrnd(0, 1);
   PTR(m, 0x24) = t; I32(m, 0x70) = mrnd(-1, 1); PTR(m, 0x74) = mrnd(0, 3) ? sh : 0;
   I32(m, 0x7c) = mrnd(-0x10, 0x400); PTR(m, 0x80) = mrnd(0, 5) ? w : 0; PTR(m, 0x84) = d; U8(m, 0x88) = (u8)!mrnd(0, 5);
   PTR(m, 0x8c) = mrnd(0, 3) ? S->obj[rng_next() & 7] : 0;
@@ -765,7 +766,7 @@ static void m_build(MSide *S) {
   I32(m, 0xc8) = mrnd(-4, 4); I32(m, 0xcc) = mrnd(-0x20, 0x40); I32(m, 0xd0) = mrnd(-0x20, 0x40);
   U8(m, 0xd4) = (u8)mrnd(0, 1);
   /* the type */
-  *(void ***)t = g_mtvt;
+  *(void *P32 *P32 *)t = g_mtvt;
   for (int i = 0; i < 8; i++) t[0x2d + i] = 0;
   { static const char *const nm[3] = {"CAPMISS", "SKIPMISS", "HEATSEEK"}; const char *s = nm[rng_next() % 3]; for (int i = 0; s[i] && i < 8; i++) t[0x2d + i] = (u8)s[i]; }
   U8(t, 0x48) = (u8)mrnd(0, 3) != 0; U8(t, 0x49) = (u8)mrnd(0, 1); U8(t, 0x4a) = (u8)mrnd(0, 1);
@@ -776,8 +777,8 @@ static void m_build(MSide *S) {
   I32(t, 0x80) = mrnd(0, 3) ? mrnd(-4, 4) : 0; I32(t, 0x84) = mrnd(-4, 4); I32(t, 0x88) = mrnd(-4, 4);
   I32(t, 0x8c) = mrnd(0, 4); I32(t, 0x90) = mrnd(1, 0x40); I32(t, 0x94) = mrnd(1, 0x100);
   /* dynamics */
-  *(void ***)f = g_mfvt; I32(f, 4) = mrnd(0, 0x40000); I32(f, 8) = mrnd(1, 0x40000); I32(f, 0xc) = mrnd(0, 0x40000);
-  *(void ***)d = g_mdvt; PTR(d, 4) = f; PTR(d, 8) = m;
+  *(void *P32 *P32 *)f = g_mfvt; I32(f, 4) = mrnd(0, 0x40000); I32(f, 8) = mrnd(1, 0x40000); I32(f, 0xc) = mrnd(0, 0x40000);
+  *(void *P32 *P32 *)d = g_mdvt; PTR(d, 4) = f; PTR(d, 8) = m;
   for (int k = 0; k < 3; k++) I32(d, 0xc + 4 * k) = mrnd(-0x40000, 0x40000);
   U8(d, 0x18) = (u8)mrnd(0, 1); U8(d, 0x19) = (u8)mrnd(0, 1);
   /* launcher's weapons and target */
@@ -785,7 +786,7 @@ static void m_build(MSide *S) {
   U8(sh, 0x87) = (u8)!mrnd(0, 3);
   for (int i = 0; i < 8; i++) {
     u8 *o = S->obj[i];
-    *(void ***)o = g_movt;
+    *(void *P32 *P32 *)o = g_movt;
     PTR(o, 0x10) = i < 6 && !mrnd(0, 3) ? S->obj[i + 1] : 0;
     m_pos(o, m, mrnd(8, 22)); m_rot(o + 0x34);
     for (int q = 0x58; q < 0x64; q += 4) I32(o, q) = mrnd(-0x2000, 0x2000);
@@ -906,8 +907,8 @@ static int t_missile(void) {
       if ((a & 0xc0000) == 0)   /* the target right by the missile */
         for (int k = 0; k < 3; k++) GLOBAL(0x004b0978 + 4 * k, s32) = I32(S->m, 0x28 + 4 * k) + (s32)((g_mstream[40 + k] & 0x3ff) - 0x200);
       GLOBAL(0x004b0994, s32) = (s32)(bseed[0] & 0x1ff) - 0x100;
-      GLOBAL(0x004b09bc, u8 *) = (a & 0x10000) ? S->ship : 0;
-      GLOBAL(0x004b09c0, u8 *) = (a & 0x20000) ? S->obj[a & 7] : 0;
+      GLOBAL(0x004b09bc, u8 *P32) = (a & 0x10000) ? S->ship : 0;
+      GLOBAL(0x004b09c0, u8 *P32) = (a & 0x20000) ? S->obj[a & 7] : 0;
       r[s] = m_op(op, s, S, a);
       for (u32 i = 0; i < MG_N; i++) gres[s][i] = moff((void *)GLOBAL(g_mglob[i][0], u32));
       for (int i = 0; i < MBLK_N; i++) bres[s][i] = moff((void *)GLOBAL(MBLK + 4 * i, u32));
@@ -937,3 +938,6 @@ static int t_missile(void) {
   return bad;
 }
 const Test missile_tests[] = {{"missiles", t_missile}, {0}};
+#else
+const Test missile_tests[] = {{0}};
+#endif

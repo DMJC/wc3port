@@ -14,7 +14,7 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define VT(p) (*(void ***)(p))
+#define VT(p) (*(void *P32 *P32 *)(p))
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
 #define crt_strncpy ORIG(0x00490b20, char *(__cdecl *)(char *, const char *, u32))
@@ -101,11 +101,11 @@
 #define g_Hud ((u8 *)0x004ab128)
 #define g_Input ((u8 *)0x004a9578)
 #define g_SoundBank ((u8 *)0x004a9580)
-#define g_RenderList GLOBAL(0x004a5a48, u8 *)
-#define g_Screen GLOBAL(0x0049f97c, u8 *)
+#define g_RenderList GLOBAL(0x004a5a48, u8 *P32)
+#define g_Screen GLOBAL(0x0049f97c, u8 *P32)
 typedef void(__cdecl *FlipFn)(u8 *, s32, s32, s32, s32);
 typedef s32(__stdcall *QpcFn)(void *);
-#define g_ScreenFlip GLOBAL(0x0049f9bc, FlipFn)
+#define g_ScreenFlip NAT(GLOBAL(0x0049f9bc, FlipFn P32))
 #define g_UseCdPaths GLOBAL(0x0049f708, u8)
 #define g_WorldName ((char *)0x004ab218)
 #define g_InFlight GLOBAL(0x004a57d8, u8)
@@ -113,14 +113,14 @@ typedef s32(__stdcall *QpcFn)(void *);
 #define g_LoadX GLOBAL(0x004a273c, s32)
 #define g_LoadY GLOBAL(0x004a2740, s32)
 #define g_LoadColour GLOBAL(0x004a2714, s32)
-#define g_ColourTable GLOBAL(0x004a95d0, s32 *)
+#define g_ColourTable GLOBAL(0x004a95d0, s32 *P32)
 #define g_VertexCacheSize GLOBAL(0x004a2728, s32)
 #define g_WorldLoaded GLOBAL(0x004a26dc, u8)
 #define g_PalettePreloaded GLOBAL(0x004a26fc, u8)
-#define g_Terrain GLOBAL(0x004a2708, u8 *)
-#define g_Sky GLOBAL(0x004a270c, u8 *)
-#define g_StarField GLOBAL(0x004a2710, u8 *)
-#define g_CollList GLOBAL(0x004a2704, u8 *)
+#define g_Terrain GLOBAL(0x004a2708, u8 *P32)
+#define g_Sky GLOBAL(0x004a270c, u8 *P32)
+#define g_StarField GLOBAL(0x004a2710, u8 *P32)
+#define g_CollList GLOBAL(0x004a2704, u8 *P32)
 #define g_WorldScale GLOBAL(0x004ab124, s32)
 #define g_WorldScaleInv GLOBAL(0x004ab200, s32)
 #define g_HorizonDist GLOBAL(0x004ab120, s32)
@@ -152,7 +152,7 @@ void __cdecl Palette_StaticApply(void) { Palette_ApplyToScreen(g_Palette); }
 
 /* 0041f520 */
 u64 __cdecl Timer_QueryPerfCounter(void) {
-  if (!GLOBAL(0x004b5348, QpcFn)((void *)0x004ab210)) FatalErrorResource(2);
+  if (!NAT(GLOBAL(0x004b5348, QpcFn P32))((void *)0x004ab210)) FatalErrorResource(2);
   return g_PerfNow;
 }
 
@@ -384,7 +384,7 @@ void __cdecl World_PreloadPalette(const char *name) {
   File_Close(iff);
 }
 
-static void drop_object(u8 **slot) {
+static void drop_object(u8 *P32 *slot) {
   if (!*slot) return;
   ObjectList_RemoveObject(g_ObjectList, *slot);
   if (*slot) ((void(__thiscall *)(u8 *, u32))VT(*slot)[0])(*slot, 1);
@@ -427,6 +427,7 @@ const Hook world_hooks[] = {
   {0x00420910, (void *)World_LoadCameras, "World_LoadCameras"}, {0x00420920, (void *)World_Unload, "World_Unload"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test: every routine against the original, with recorders for
    all callees, a fake IFF stream and a fake performance counter */
 static s32 fr(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
@@ -535,7 +536,7 @@ static void wg_rel(u32 *out) {
 }
 static void w_build(WSide *s) {
   rng_fill(s, sizeof(WSide));
-  for (int i = 0; i < 3; i++) *(void ***)s->objs[i] = g_wvt;
+  for (int i = 0; i < 3; i++) *(void *P32 *P32 *)s->objs[i] = g_wvt;
   for (int i = 0; i < 11; i++) s->name[i] = (char)('A' + fr(0, 25));
   s->name[fr(3, 11)] = 0;
 }
@@ -562,17 +563,17 @@ static void w_seed(WSide *s, const u32 *seed) {
   GLOBAL(0x004a26e0, u8) = (u8)((seed[10] >> 4 & 7) != 0);
   GLOBAL(0x004ab224, s32) = (s32)(seed[11] % 0x300) - 0x80;
   GLOBAL(0x004a26dc, u8) = (u8)(seed[12] & 1); GLOBAL(0x004a26fc, u8) = (u8)(seed[12] >> 1 & 1);
-  GLOBAL(0x004a2708, u8 *) = (seed[13] & 1) ? s->objs[0] : 0;
-  GLOBAL(0x004a270c, u8 *) = (seed[13] & 2) ? s->objs[1] : 0;
-  GLOBAL(0x004a2710, u8 *) = (seed[13] & 4) ? s->objs[2] : 0;
-  GLOBAL(0x004a2704, u8 *) = (seed[13] & 8) ? s->cl : 0;
-  GLOBAL(0x004a95d0, s32 *) = s->colours;
+  GLOBAL(0x004a2708, u8 *P32) = (seed[13] & 1) ? s->objs[0] : 0;
+  GLOBAL(0x004a270c, u8 *P32) = (seed[13] & 2) ? s->objs[1] : 0;
+  GLOBAL(0x004a2710, u8 *P32) = (seed[13] & 4) ? s->objs[2] : 0;
+  GLOBAL(0x004a2704, u8 *P32) = (seed[13] & 8) ? s->cl : 0;
+  GLOBAL(0x004a95d0, s32 *P32) = s->colours;
   GLOBAL(0x0049f6f8, u8) = (u8)(seed[14] & 1);
   GLOBAL(0x004b21d4, u8) = (u8)(seed[14] >> 1 & 1); GLOBAL(0x004b21b8, u8) = (u8)(seed[14] >> 2 & 1);
   GLOBAL(0x0049f708, u8) = (u8)(seed[14] >> 3 & 1);
   GLOBAL(0x004a5a48, u32) = 0x5a48; GLOBAL(0x0049f97c, u32) = 0x597c;
-  GLOBAL(0x0049f9bc, void *) = (void *)wr_flip;
-  GLOBAL(0x004b5348, void *) = (void *)wr_qpc;
+  GLOBAL(0x0049f9bc, void *P32) = (void *)wr_flip;
+  GLOBAL(0x004b5348, void *P32) = (void *)wr_qpc;
 }
 #define WNOP 14
 static u32 w_call(int op, int s, WSide *S, u32 a) {
@@ -666,3 +667,6 @@ static int t_world(void) {
   return bad;
 }
 const Test world_tests[] = {{"world", t_world}, {0}};
+#else
+const Test world_tests[] = {{0}};
+#endif

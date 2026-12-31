@@ -16,8 +16,8 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(p) (*(void ***)(p))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(p) (*(void *P32 *P32 *)(p))
 #define SHL(x, n) ((s32)((u32)(x) << (n)))
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
@@ -63,7 +63,7 @@
 #define ShieldFxType_Clear ORIG(0x00434f10, void(__fastcall *)(u8 *))
 #define ShieldFxType_dtor_ ORIG(0x00435000, void(__fastcall *)(u8 *))
 #define ShieldFx_dtor_ ORIG(0x00435100, void(__fastcall *)(u8 *))
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
 #define g_FrameTime GLOBAL(0x004ab280, s32)
 #define g_ErrorMsg ((char *)0x004aa2a8)
 #define g_Objects ((u8 *)0x004b2540)
@@ -402,6 +402,7 @@ const Hook shields_hooks[] = {
   {0x00435100, (void *)ShieldFx_dtor, "ShieldFx_dtor"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test: against the original with recorded callees; the vector
    and angle math runs for real */
 #define Matrix3_ApplyRoll ORIG(0x0046e360, void(__thiscall *)(u8 *, const s32 *))
@@ -474,7 +475,7 @@ static void h_build(HSide *S) {
   do { for (int k = 0; k < 3; k++) I32(S->dir, 4 * k) = hrnd(-0x400, 0x400); } while (!I32(S->dir, 0) && !I32(S->dir, 4) && !I32(S->dir, 8));
   if (!hrnd(0, 3)) for (int k = 0; k < 3; k++) I32(S->dir, 4 * k) = I32(sh, 0x40 + 4 * k) * hrnd(-2, 2) + hrnd(-8, 8);
   u8 *o = S->o;
-  PTR(o, 0x20) = hrnd(0, 3) ? S->appr : 0; *(void ***)S->appr = g_havt;
+  PTR(o, 0x20) = hrnd(0, 3) ? S->appr : 0; *(void *P32 *P32 *)S->appr = g_havt;
   PTR(o, 0x74) = hrnd(0, 3) ? sh : 0;
   for (int k = 0; k < 3; k++) I32(o, 0x28 + 4 * k) = hrnd(-0x100000, 0x100000);
 }
@@ -603,3 +604,6 @@ static int t_shields(void) {
   return bad;
 }
 const Test shields_tests[] = {{"shields", t_shields}, {0}};
+#else
+const Test shields_tests[] = {{0}};
+#endif

@@ -4,8 +4,8 @@
 #include "../port.h"
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-static void node_delete(u8 *n) { ((void(__thiscall *)(u8 *, u32))(**(void ***)n))(n, 1); }
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+static void node_delete(u8 *n) { ((void(__thiscall *)(u8 *, u32))(**(void *P32 *P32 *)n))(n, 1); }
 
 /* 004704a0 */
 void __thiscall SList_Append(u8 *l, u8 *n) {
@@ -55,6 +55,7 @@ const Hook list_hooks[] = {
   {0},
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-tests (early): twin lists of static nodes, deletes logged */
 static s32 fr(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
 #define NN 8
@@ -120,3 +121,6 @@ static int t_list(void) {
   return bad;
 }
 const Test list_tests[] = {{"SList / List", t_list}, {0}};
+#else
+const Test list_tests[] = {{0}};
+#endif

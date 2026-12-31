@@ -15,8 +15,8 @@
 #define I16(p, o) (*(s16 *)((u8 *)(p) + (o)))
 #define U16(p, o) (*(u16 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(o, off, T) ((T)((*(void ***)(o))[(off) / 4]))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(o, off, T) ((T)((*(void *P32 *P32 *)(o))[(off) / 4]))
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define crt_strncpy ORIG(0x00490b20, char *(__cdecl *)(char *, const char *, u32))
 #define crt_strcmpi ORIG(0x0049a850, s32(__cdecl *)(const char *, const char *))
@@ -45,7 +45,7 @@
 #define View_Init ORIG(0x00486e00, void(__fastcall *)(u8 *))
 #define Camera_Reset ORIG(0x0048d120, s32(__fastcall *)(u8 *))
 
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
 #define g_FrameTime GLOBAL(0x004ab280, s32)
 #define g_KeyCode GLOBAL(0x004a9b80, s32)
 #define g_HatAngle GLOBAL(0x004a7e34, s32)
@@ -443,6 +443,7 @@ const Hook camman_hooks[] = {
   {0}};
 
 #include "trace.h"
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: a manager with six fake cameras in a list, a fake CAMR
    stream; everything outside is traced */
 static u8 g_cm_m[0x20], g_cm_node[6][0x10], g_cm_cam[6][0x80], g_cm_obj[3][0x100], g_cm_ctl[0x90], g_cm_iff[0xa0], g_cm_form[0x20],
@@ -600,3 +601,6 @@ static int t_camman(void) {
   return bad;
 }
 const Test camman_tests[] = {{"flight cameras", t_camman}, {0}};
+#else
+const Test camman_tests[] = {{0}};
+#endif

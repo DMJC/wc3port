@@ -24,7 +24,7 @@
 #define U16(p, o) (*(u16 *)((u8 *)(p) + (o)))
 #define S16(p, o) (*(s16 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 
 #define VIEW_CX GLOBAL(0x004b3550, s16)
 #define VIEW_CY GLOBAL(0x004b3552, s16)
@@ -40,7 +40,7 @@
 #define g_ObjCamPos (&GLOBAL(0x004b3618, s32))     /* camera - object, then in object space */
 #define g_ObjOrient (&GLOBAL(0x004b3624, s32))
 #define HAZE_FAR GLOBAL(0x004b36b0, s32)           /* g_Palette.haze_far */
-#define g_RenderList GLOBAL(0x004a5a48, void *)
+#define g_RenderList GLOBAL(0x004a5a48, void *P32)
 #define g_ApprFlag3c88 GLOBAL(0x004a3c88, u8)
 #define g_ObjBeyondNear GLOBAL(0x004a7f98, u8)
 #define g_GroupPerObject GLOBAL(0x004a7f94, u8)
@@ -116,7 +116,7 @@ void __thiscall RenderList_Add(void *rl, void *item) {
   if (!item) return;
   u32 n = (u32)I32(rl, 0xc);
   if ((u32)I32(rl, 8) <= n) return;
-  ((void **)PTR(rl, 4))[n] = item;
+  ((void *P32 *)PTR(rl, 4))[n] = item;
   I32(rl, 0xc) = (s32)(n + 1);
   u8 *g = PTR(rl, 0x1c);
   I32(g, 0)++;
@@ -216,7 +216,7 @@ void __fastcall PolyApprInst_Draw(void *inst) {
   if (g_GroupPerObject) RenderList_PushGroup(g_RenderList, (u32)Vec3_ApproxLength(v[0], v[1], v[2]), 1);
   for (s32 k = n; k > 0; k--, list++) {
     u8 *f = faces + *list;
-    void **vt = *(void ***)f;
+    void *P32 *vt = *(void *P32 *P32 *)f;
     if (!((FaceBool)vt[0x14 / 4])(f)) continue;
     ((FaceVoid)vt[0x8 / 4])(f);
     ((FaceShade)vt[0x34 / 4])(f, I32(inst, 0x10));
@@ -299,17 +299,17 @@ void __fastcall SuprApprInst_Draw(void *inst) {
   VertexCache_Clear(g_VertexCache, S16(PTR(inst, 4), 0xa));
   for (s32 i = 0; i < n; i++) {
     u8 *f = faces + list[i];
-    if (((FaceInside)(*(void ***)f)[0x44 / 4])(f, VIEW_POS[0], VIEW_POS[1], VIEW_POS[2])) { g_ApprFlag3c88 = 1; break; }
+    if (((FaceInside)(*(void *P32 *P32 *)f)[0x44 / 4])(f, VIEW_POS[0], VIEW_POS[1], VIEW_POS[2])) { g_ApprFlag3c88 = 1; break; }
   }
   list = (const u16 *)PTR(PTR(inst, 4), 0x2c + 4 * lod);
   if (g_GroupPerObject) RenderList_PushGroup(g_RenderList, (u32)Vec3_ApproxLength(v[0], v[1], v[2]), 1);
   for (s32 k = n; k > 0; k--, list++) {
     u8 *f = faces + *list;
-    void **vt = *(void ***)f;
+    void *P32 *vt = *(void *P32 *P32 *)f;
     if (I32(inst, 0x10)) ((FaceShade)vt[0x34 / 4])(f, I32(inst, 0x10));
-    if (!((FaceBool)(*(void ***)f)[0x14 / 4])(f)) continue;
-    ((FaceVoid)(*(void ***)f)[0x8 / 4])(f);
-    u8 *item = ((FaceCreate)(*(void ***)f)[0x18 / 4])(f);
+    if (!((FaceBool)(*(void *P32 *P32 *)f)[0x14 / 4])(f)) continue;
+    ((FaceVoid)(*(void *P32 *P32 *)f)[0x8 / 4])(f);
+    u8 *item = ((FaceCreate)(*(void *P32 *P32 *)f)[0x18 / 4])(f);
     if (!item) continue;
     RenderList_Add(g_RenderList, item);
     g_FacesDrawn++;
@@ -325,7 +325,11 @@ void __fastcall SuprApprInst_Draw(void *inst) {
 s32 g_SuprFaceStackWord;
 void __fastcall SuprFaceApprInst_DrawBody(void *inst);
 __attribute__((naked)) void __fastcall SuprFaceApprInst_Draw(void *inst) {
+#if defined(__x86_64__)   /* (the game's stack is below 4 GB; the word left there is whatever the caller left) */
+  __asm__ volatile("movl -0x34(%rsp), %eax\n\tmovl %eax, " SYM(g_SuprFaceStackWord) "(%rip)\n\tjmp " FASTSYM(SuprFaceApprInst_DrawBody, 4));
+#else
   __asm__ volatile("movl -0x34(%esp), %eax\n\tmovl %eax, " SYM(g_SuprFaceStackWord) "\n\tjmp " FASTSYM(SuprFaceApprInst_DrawBody, 4));
+#endif
 }
 void __fastcall SuprFaceApprInst_DrawBody(void *inst) {
   if (!U8(inst, 0xd)) return;
@@ -345,10 +349,10 @@ void __fastcall SuprFaceApprInst_DrawBody(void *inst) {
   g_ObjBeyondNear = 0;
   for (s32 k = n; k > 0; k--, list++) {
     u8 *f = faces + *list;
-    if (!((FaceBool)(*(void ***)f)[0x14 / 4])(f)) continue;
+    if (!((FaceBool)(*(void *P32 *P32 *)f)[0x14 / 4])(f)) continue;
     g_SuprFaceFlag = 1;
-    ((FaceVoid)(*(void ***)f)[0x8 / 4])(f);
-    u8 *item = ((FaceCreate)(*(void ***)f)[0x18 / 4])(f);
+    ((FaceVoid)(*(void *P32 *P32 *)f)[0x8 / 4])(f);
+    u8 *item = ((FaceCreate)(*(void *P32 *P32 *)f)[0x18 / 4])(f);
     if (!item) continue;
     RenderList_Add(g_RenderList, item);
     g_FacesDrawn++;
@@ -367,6 +371,7 @@ const Hook appr_hooks[] = {
   {0},
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-tests (early: the original code runs through ORIG) */
 static s32 fr(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
 static int t_mat(void) {
@@ -453,7 +458,7 @@ static void __thiscall rec_lights(void *L, const s32 *orient, const s32 *pos) {
 }
 static void *g_afvt[20];
 typedef struct { u8 inst[0x6c], appr[0xc0], fvc[0x100 * 0x1c], own[0x58], rl[0x20], grp[0x20], faces[NFACE][0x10], items[NFACE][0x10];
-                 void *rli[16]; u32 vcbuf[0x1c * 16 / 4]; s32 glob[0x68 / 4]; u8 flags[6]; s32 drawn; u32 log[64], logn; } ADraw;
+                 void *P32 rli[16]; u32 vcbuf[0x1c * 16 / 4]; s32 glob[0x68 / 4]; u8 flags[6]; s32 drawn; u32 log[64], logn; } ADraw;
 static ADraw g_ad[2];
 static u16 g_alists[8][8];
 static void ad_capture(ADraw *d) {
@@ -605,3 +610,6 @@ static int t_draw_any(int which) {
 const Test appr_tests[] = {{"matrix helpers", t_mat}, {"AtanLookup / Angle_AtanRatio", t_atan}, {"SelectLod / VertexCache_Clear", t_lodvc},
                            {"PolyApprInst_Draw", t_draw}, {"SuprApprInst_Draw", t_draw_supr}, {"SuprFaceApprInst_Draw", t_draw_sface},
                            {"FlatApprInst_Draw", t_draw_flat}, {"ShieldApprInst_Draw", t_draw_shield}, {"AftbApprInst draw", t_draw_aftb}, {0}};
+#else
+const Test appr_tests[] = {{0}};
+#endif

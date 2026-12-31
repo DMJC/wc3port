@@ -63,7 +63,7 @@ static s32 at_handler(u32 ecx, const u32 *a) {   /* File_ReportError's handler *
   return 0;
 }
 
-typedef struct { u32 slot; u8 nargs; s32 ret; s32 (*fn)(u32, const u32 *); } AtImp;
+typedef struct { u32 slot; u8 nargs; s32 ret; s32 (*P32 fn)(u32, const u32 *); } AtImp;
 static const AtImp g_at_imps[] = {
   {0x004b5428, 4, 5, at_ls}, {0x004b535c, 1, 0, 0}, {0x004b53c8, 0, -1, 0}, {0x004b53cc, 2, 1, 0},
   {0x004b5470, 2, 0x1111, 0}, {0x004b5434, 2, 0x2222, 0}, {0x004b52f4, 1, 0x3333, 0}, {0x004b5474, 1, 0, at_wc},

@@ -13,8 +13,8 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(o, off, T) ((T)((*(void ***)(o))[(off) / 4]))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(o, off, T) ((T)((*(void *P32 *P32 *)(o))[(off) / 4]))
 
 #define Vec2_Normalize ORIG(0x0046dfa0, s32 *(__fastcall *)(s32 *))
 #define Angle_Atan2 ORIG(0x00468be0, void(__cdecl *)(s32 *, s32 *, s32 *))
@@ -26,7 +26,7 @@
 #define PartList_FindById ORIG(0x0044f120, u8 *(__thiscall *)(u8 *, s32))
 #define Vec3_ApproxLength ORIG(0x0046f320, s32(__cdecl *)(s32, s32, s32))
 
-#define g_Mission GLOBAL(0x004a41ac, u8 *)
+#define g_Mission GLOBAL(0x004a41ac, u8 *P32)
 #define OP(n) ((s32)(0xfeed0000u + (n)))
 
 /* 00468c40: the signed heading change from a to b (2D), in degrees*0x100/0x100 */
@@ -57,7 +57,7 @@ u8 *__fastcall NavEntry_GetSpotObject(u8 *e) {
   s32 n = o[1];
   u8 *m = g_Mission;
   if (I32(m, 0x23) > n) return PTR(PTR(m, 0x27) + n * 16, 0);
-  return *(u8 *volatile *)0;   /* the original reads through null */
+  return *(u8 *volatile P32 *)0;   /* the original reads through null */
 }
 
 /* 00468e20 */
@@ -188,7 +188,7 @@ void __fastcall NavScript_Update(u8 *r) {
       break;
     case 6:   /* a7: the spot's object says it is reached */
       m = g_Mission;
-      o = I32(m, 0x23) > arg ? PTR(PTR(m, 0x27) + arg * 16, 0) : *(u8 *volatile *)0;
+      o = I32(m, 0x23) > arg ? PTR(PTR(m, 0x27) + arg * 16, 0) : *(u8 *volatile P32 *)0;
       if (!o) break;
       v = Part_GetPosition(prog, t);
       a[0] = v[0]; a[1] = v[1]; a[2] = v[2];
@@ -242,6 +242,7 @@ const Hook navroute_hooks[] = {
   {0, 0, 0}
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: a random program of route orders and modifiers, a route
    over it, the mission's spot / objective tables and spot objects */
 static u8 g_nr_ar[0x1000];
@@ -314,7 +315,7 @@ static int t_navroute(void) {
     u32 ret[2] = {0, 0};
     for (int s = 0; s < 2; s++) {
       for (u32 i = 0; i < sizeof g_nr_ar; i++) g_nr_ar[i] = save[i];
-      GLOBAL(0x4a41ac, u8 *) = m;
+      GLOBAL(0x4a41ac, u8 *P32) = m;
       g_nr_k = seed; g_nr_n = 0;
       void *fn = s ? hk->fn : (void *)x;
       s32 out[3] = {0, 0, 0};
@@ -345,3 +346,6 @@ static int t_navroute(void) {
   return bad;
 }
 const Test navroute_tests[] = {{"nav route", t_navroute}, {0}};
+#else
+const Test navroute_tests[] = {{0}};
+#endif

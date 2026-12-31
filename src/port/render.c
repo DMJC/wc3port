@@ -17,13 +17,13 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define g_RadixBuf GLOBAL(0x004a5a4c, void **)
-#define g_PolyPool GLOBAL(0x004a5a68, u8 *)
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define g_RadixBuf GLOBAL(0x004a5a4c, void *P32 *P32)
+#define g_PolyPool GLOBAL(0x004a5a68, u8 *P32)
 #define g_PolyPoolSize GLOBAL(0x004a5a6c, s32)
 #define g_PolyPoolOffset GLOBAL(0x004a5a70, s32)
 #define g_PolyCount GLOBAL(0x004a5a74, s32)
-#define SCREEN GLOBAL(0x0049f97c, void *)
+#define SCREEN GLOBAL(0x0049f97c, void *P32)
 #define Mem_Alloc ORIG(0x00480b0b, void *(__cdecl *)(u32))
 #define Mem_Free ORIG(0x00480c92, void(__cdecl *)(void *))
 #define FatalError ORIG(0x004702b0, void(__cdecl *)(const char *))
@@ -33,21 +33,21 @@
 #define Surface_DrawEllipse ORIG(0x00473c20, void(__cdecl *)(void *, s32, s32, s32, s32, s32))
 #define Surface_FillEllipse ORIG(0x00473f61, void(__cdecl *)(void *, s32, s32, s32, s32, s32))
 
-static void **group_ptrs(u8 *rl) { return (void **)(PTR(rl, 0x18) + (u32)I32(rl, 0x10) * 0x2c); }
+static void *P32 *group_ptrs(u8 *rl) { return (void *P32 *)(PTR(rl, 0x18) + (u32)I32(rl, 0x10) * 0x2c); }
 static u32 depth(void *item) { return (u32)I32(item, 4); }
 
 /* 0046fd60: draw the group's items in list order */
 void __fastcall RenderGroup_Draw(u8 *g) {
-  void **it = (void **)PTR(PTR(g, 0x28), 4) + I32(g, 0x20);
-  for (s32 i = 0; i < I32(g, 0); i++, it++) ((void(__fastcall *)(void *))(**(void ***)*it))(*it);
+  void *P32 *it = (void *P32 *)PTR(PTR(g, 0x28), 4) + I32(g, 0x20);
+  for (s32 i = 0; i < I32(g, 0); i++, it++) ((void(__fastcall *)(void *))(**(void *P32 *P32 *)*it))(*it);
 }
 /* 004701f8: radix sort, 8 passes of 4 bits, buckets of 0x400 in buf
    (a full bucket spills into the next, sic); gathered high digit first */
-void __cdecl RenderGroup_RadixSort(void **items, void **buf, s32 n) {
+void __cdecl RenderGroup_RadixSort(void *P32 *items, void *P32 *buf, s32 n) {
   for (u32 shift = 0; shift < 0x20; shift += 4) {
     u16 cnt[16];
     for (int i = 0; i < 16; i++) cnt[i] = 0;
-    void **p = items;
+    void *P32 *p = items;
     s32 k = n;
     do {
       void *item = *p++;
@@ -69,16 +69,16 @@ void __fastcall RenderGroup_Sort(u8 *g) {
   if (!n || !U8(g, 0x24)) return;
   u8 *rl = PTR(g, 0x28);
   if (n > 1) {
-    void **a = (void **)PTR(rl, 4) + I32(g, 0x20);
+    void *P32 *a = (void *P32 *)PTR(rl, 4) + I32(g, 0x20);
     if (g_RadixBuf) RenderGroup_RadixSort(a, g_RadixBuf, n);
     else
-      for (void **e = a + n, **i = a; i != e; i++)
-        for (void **j = i; j != e; j++) {
+      for (void *P32 *e = a + n, *P32 *i = a; i != e; i++)
+        for (void *P32 *j = i; j != e; j++) {
           void *x = *j, *y = *i;
           if ((s32)depth(x) > (s32)depth(y)) { *i = x; *j = y; }
         }
   }
-  void **items = (void **)PTR(rl, 4);
+  void *P32 *items = (void *P32 *)PTR(rl, 4);
   u32 lo = depth(items[I32(g, 0x20)]), hi = depth(items[I32(g, 0) + I32(g, 0x20) - 1]);
   I32(g, 0x14) = (s32)lo;
   I32(g, 0x18) = (s32)hi;
@@ -94,7 +94,7 @@ void __thiscall RenderGroup_Init(u8 *g, u8 *rl) {
 }
 /* 0046fed0: draw the groups in pointer-array order */
 void __fastcall RenderList_Draw(u8 *rl) {
-  void **g = group_ptrs(rl);
+  void *P32 *g = group_ptrs(rl);
   for (u32 i = 0; i < (u32)I32(rl, 0x14); i++) RenderGroup_Draw(g[i]);
 }
 /* 00470050: empty, one open group */
@@ -103,7 +103,7 @@ void __fastcall RenderList_Clear(u8 *rl) {
   I32(rl, 0x14) = 1;
   I32(rl, 0x1c) = I32(rl, 0x18);
   RenderGroup_Init(PTR(rl, 0x18), rl);
-  void **g = group_ptrs(rl);
+  void *P32 *g = group_ptrs(rl);
   I32(rl, 0x20) = (s32)g;
   *g = PTR(rl, 0x1c);
 }
@@ -132,10 +132,10 @@ void __fastcall RenderList_Free(u8 *rl) {
 void __fastcall RenderList_Sort(u8 *rl) {
   if (!I32(rl, 0x14)) return;
   RenderGroup_Sort(PTR(rl, 0x1c));
-  void **last = (void **)PTR(rl, 0x20);
+  void *P32 *last = (void *P32 *)PTR(rl, 0x20);
   for (u32 pass = (u32)I32(rl, 0x14); pass; pass--) {
     int swapped = 0;
-    for (void **p = group_ptrs(rl); p != last; p++) {
+    for (void *P32 *p = group_ptrs(rl); p != last; p++) {
       void *a = p[0], *b = p[1];
       if ((u32)I32(b, 0x1c) > (u32)I32(a, 0x1c)) { p[0] = b; p[1] = a; swapped = 1; }
     }
@@ -153,7 +153,7 @@ void __thiscall RenderList_PushGroup(u8 *rl, u32 key, u32 sortable) {
   u8 *g = PTR(rl, 0x1c) + 0x2c;
   I32(rl, 0x1c) = (s32)g;
   RenderGroup_Init(g, rl);
-  void **top = (void **)PTR(rl, 0x20) + 1;
+  void *P32 *top = (void *P32 *)PTR(rl, 0x20) + 1;
   I32(rl, 0x20) = (s32)top;
   *top = PTR(rl, 0x1c);
   g = PTR(rl, 0x1c);
@@ -201,6 +201,7 @@ const Hook render_hooks[] = {
   {0},
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-tests (early: originals through ORIG) */
 static s32 fr(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
 #define NIT 1600
@@ -217,7 +218,7 @@ static int t_radix(void) {
     for (int i = 0; i < NIT; i++) I32(g_ritems[i], 4) = (s32)rnd_depth(mode);
     for (int i = 0; i < n; i++) a[i] = b[i] = g_ritems[fr(0, NIT - 1)];
     RenderGroup_RadixSort(a, g_rbuf[0], n);
-    ORIG(0x4701f8, void(__cdecl *)(void **, void **, s32))(b, g_rbuf[1], n);
+    ORIG(0x4701f8, void(__cdecl *)(void *P32 *, void *P32 *, s32))(b, g_rbuf[1], n);
     for (int i = 0; i < n; i++) bad += a[i] != b[i];
   }
   return bad;
@@ -225,7 +226,7 @@ static int t_radix(void) {
 /* list op sequences on twin lists */
 #define CAP 48
 #define MAXG 8
-typedef struct { u8 rl[0x24]; void *items[CAP]; u8 groups[MAXG][0x2c]; void *gptr[MAXG]; } TList;
+typedef struct { u8 rl[0x24]; void *P32 items[CAP]; u8 groups[MAXG][0x2c]; void *P32 gptr[MAXG]; } TList;
 static TList g_tl[2];
 static void tl_init(TList *t, u32 cap, u32 maxg) {
   I32(t->rl, 0) = I32(t->rl, 4) = (s32)t->items; I32(t->rl, 8) = (s32)cap; I32(t->rl, 0x10) = (s32)maxg;
@@ -246,7 +247,7 @@ static const char *tl_diff(s32 *at) {
 }
 static int t_listops(void) {
   int bad = 0;
-  void **rb = g_RadixBuf;
+  void *P32 *rb = g_RadixBuf;
   for (int it = 0; it < 3000; it++) {
     u32 maxg = (u32)fr(1, MAXG - 1), cap = (u32)fr(0, CAP);
     int mode = fr(0, 3);
@@ -311,7 +312,7 @@ static int t_rdraw(void) {
     for (int i = 0; i < CAP; i++) t->items[i] = dr[fr(0, 31)];
     u32 ng = (u32)fr(0, (s32)maxg);
     I32(t->rl, 0x14) = (s32)ng;
-    void **gp = (void **)(PTR(t->rl, 0x18) + maxg * 0x2c);
+    void *P32 *gp = (void *P32 *)(PTR(t->rl, 0x18) + maxg * 0x2c);
     for (u32 g = 0; g < maxg; g++) {
       u8 *G = t->groups[fr(0, (s32)maxg - 1)];
       gp[g] = G;
@@ -345,16 +346,16 @@ static int t_rdraw(void) {
 /* init / free / arena on real allocations: layout relative to the block */
 static int t_rinit(void) {
   int bad = 0;
-  void **rb = g_RadixBuf;
+  void *P32 *rb = g_RadixBuf;
   u8 *pp = g_PolyPool; s32 ps = g_PolyPoolSize, po = g_PolyPoolOffset, pc = g_PolyCount;
   for (int it = 0; it < 200; it++) {
     u8 rl[2][0x24]; s32 vals[2][9]; int hadbuf[2];
     u32 cap = (u32)fr(0, 4000), ug = rng_next(), mg = (u32)(fr(0, 2) ? fr(1, 40) : 1);   /* 0 groups overruns the block (original too) */
-    void **startbuf = fr(0, 1) ? (void **)1 : 0;
+    void *P32 *startbuf = fr(0, 1) ? (void *P32 *)1 : 0;
     for (int s = 0; s < 2; s++) {
       for (int i = 0; i < 0x24; i++) rl[s][i] = 0xcd;
       g_RadixBuf = startbuf ? Mem_Alloc(0x10) : 0;   /* a real block: RenderList_Free frees it */
-      void **before = g_RadixBuf;
+      void *P32 *before = g_RadixBuf;
       if (s) RenderList_Init(rl[s], cap, ug, mg); else ORIG(0x46ff10, void(__thiscall *)(u8 *, u32, u32, u32))(rl[s], cap, ug, mg);
       u8 *m = PTR(rl[s], 0);
       for (int i = 0; i < 9; i++) { u8 *v = PTR(rl[s], 4 * i); vals[s][i] = v >= m && v <= m + 0x100000 ? (s32)(v - m) + 0x40000000 : (s32)v; }
@@ -387,3 +388,7 @@ static int t_rinit(void) {
 const Test render_tests[] = {{"RenderGroup_RadixSort", t_radix}, {"render list ops", t_listops}, {"render list / item draw", t_rdraw}, {0}};
 /* late: needs the game's memory manager */
 const Test render_late_tests[] = {{"RenderList_Init/Free, poly pool", t_rinit}, {0}};
+#else
+const Test render_tests[] = {{0}};
+const Test render_late_tests[] = {{0}};
+#endif

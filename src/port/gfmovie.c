@@ -15,10 +15,10 @@
 #include "../crt.h"
 
 #define g_GameflowCode ((s32 *)0x004abe08)
-#define g_GameflowPc GLOBAL(0x004aaab0, s32 *)
+#define g_GameflowPc GLOBAL(0x004aaab0, s32 *P32)
 #define g_GameflowRegs ((s32 *)0x004ab840)
 #define g_MovieBranch ((u32 *)0x004aaa50)
-#define g_MovieBranchSubs ((u8 **)0x004aaa80)       /* 12 slots */
+#define g_MovieBranchSubs ((u8 *P32 *)0x004aaa80)       /* 12 slots */
 #define g_MovieName ((char *)0x004aaab8)
 #define g_PathMovies ((const char *)0x004aa0d0)
 #define g_PathGameflow ((const char *)0x004aa4c0)
@@ -127,7 +127,7 @@ static void branch_subtitles(void) {
     File_Close(&f.file);
     FatalError(S_NO_LOOK, S_SRCFILE, 0x1b2);
   }
-  u8 **slot = g_MovieBranchSubs;
+  u8 *P32 *slot = g_MovieBranchSubs;
   while (g_GameflowCode[*g_GameflowPc] != (s32)0xface005d) {
     if (slot >= g_MovieBranchSubs + 12) continue;          /* original spins here */
     s32 v = Gameflow_DecodeOperand(g_GameflowPc);

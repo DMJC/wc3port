@@ -36,7 +36,7 @@
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
 #define PV(p) ((RVert *)((u8 *)(p) + 0xc))
-#define SCREEN GLOBAL(0x0049f97c, SurfaceClip *)
+#define SCREEN GLOBAL(0x0049f97c, SurfaceClip *P32)
 #define FatalError ORIG(0x004702b0, void(__cdecl *)(const char *, ...))
 #define S_NO_YTABLE ((const char *)0x004a80b0)    /* "Correct texture Y table is NULL" */
 
@@ -57,7 +57,7 @@
 
 /* g_RasterTexture (0x4b3a30): pixels, u_mask, v_mask, read as a Surface */
 #define RTEX ((Surface *)0x004b3a30)
-#define RT_PIX GLOBAL(0x004b3a30, u8 *)
+#define RT_PIX GLOBAL(0x004b3a30, u8 *P32)
 #define RT_UM GLOBAL(0x004b3a34, s32)
 #define RT_VM GLOBAL(0x004b3a38, s32)
 
@@ -372,6 +372,7 @@ const Hook polydraw_hooks[] = {
   {0},
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test: each Draw method against the original on twin 320x200
    screens (guarded, clip box inside the surface). Items are random bytes
    with valid fields where the class reads pointers: convex vertex fans
@@ -393,7 +394,7 @@ const Hook polydraw_hooks[] = {
 static u8 g_par[2][PARENA], g_ptex[3 * 256 * 256], g_pdull[3 * 256 * 256], g_ptab[256], g_pmap[256];
 static s32 pr(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
 enum { K_NONE, K_PLAIN, K_U, K_PREMAP, K_UREMAP };
-typedef struct { u32 addr; void(__fastcall *fn)(void *); u8 kind, quad; const char *name; } DrawCase;
+typedef struct { u32 addr; void(__fastcall *P32 fn)(void *); u8 kind, quad; const char *P32 name; } DrawCase;
 static const DrawCase g_cases[] = {
   {0x0042c6d0, PolyTriWire_Draw, K_NONE, 0, "TriWire"}, {0x0042c800, PolyTriFlat_Draw, K_NONE, 0, "TriFlat"},
   {0x0042c930, PolyTriRemap_Draw, K_PREMAP, 0, "TriRemap"}, {0x0042ced0, PolyTriGouraud_Draw, K_NONE, 0, "TriGouraud"},
@@ -534,7 +535,7 @@ static int t_polydraw(void) {
       for (int i = 0; i < 16; i++) g_ClipBuf[i] = clip0[i];
       SCREEN = &c[s];
       if (s == 0) ORIG(dc->addr, void(__fastcall *)(void *))(item[0]);
-      else dc->fn(item[1]);
+      else NAT(dc->fn)(item[1]);
       if (s == 0) {
         for (int i = 0; i < 256; i++) map1[i] = g_ColourMap[i];
         for (int i = 0; i < 12; i++) rt1[i] = ((u8 *)RTEX)[i];
@@ -580,3 +581,6 @@ static int t_polydraw(void) {
   return bad;
 }
 const Test polydraw_tests[] = {{"draw items (PolyTri/PolyQuad/PolyTerrainTri Draw)", t_polydraw}, {0}};
+#else
+const Test polydraw_tests[] = {{0}};
+#endif

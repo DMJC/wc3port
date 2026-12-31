@@ -41,11 +41,11 @@
 #define U16(p, o) (*(u16 *)((u8 *)(p) + (o)))
 #define S16(p, o) (*(s16 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define PV(p) ((RVert *)((u8 *)(p) + 0xc))
 
 #define g_Palette (&GLOBAL(0x004b3648, Palette))
-#define g_PolyPool GLOBAL(0x004a5a68, u8 *)
+#define g_PolyPool GLOBAL(0x004a5a68, u8 *P32)
 #define g_PolyPoolOffset GLOBAL(0x004a5a70, s32)
 #define g_PolyCount GLOBAL(0x004a5a74, s32)
 #define g_FaceSortDepth GLOBAL(0x004a7f9c, s32)
@@ -83,7 +83,7 @@ static const Shape SQUAD = {4, 0xb4, 0xc8, 0xb8, 0x20, 0x10000, 0x44, 8, 1, 4,
 
 static u8 *SV(void *f, s32 i) { return PTR(f, 8 + 4 * i); }
 static u8 *MAT(void *f) { return PTR(f, 4); }
-static s32 vcall(void *f, s32 off) { return ((s32(__fastcall *)(void *))(*(void ***)f)[off / 4])(f); }
+static s32 vcall(void *f, s32 off) { return ((s32(__fastcall *)(void *))(*(void *P32 *P32 *)f)[off / 4])(f); }
 static s32 abs_s(s32 a) { return (a ^ (a >> 31)) - (a >> 31); }
 static s32 w_of(s32 a, s32 one) { return abs_s(a) > 0x8000 ? Fixed30_Div(one, a) : 0x7ffffff8; }
 
@@ -475,9 +475,9 @@ static const Shape TERR = {3, 0x9c, 0xa0, 0xa4, 0, 0xffff, 0, 0, 2, 0, {0x49cf8c
 #define g_TerrainTextures GLOBAL(0x004a4938, u8)
 #define g_TerrTexCount GLOBAL(0x004b17f0, u16)
 #define g_TerrTexTotal GLOBAL(0x004b17f4, u16)
-#define g_TerrTexA GLOBAL(0x004b17f8, u8 *)
-#define g_TerrTexB GLOBAL(0x004b17fc, u8 *)
-#define g_RenderList GLOBAL(0x004a5a48, void *)
+#define g_TerrTexA GLOBAL(0x004b17f8, u8 *P32)
+#define g_TerrTexB GLOBAL(0x004b17fc, u8 *P32)
+#define g_RenderList GLOBAL(0x004a5a48, void *P32)
 #define operator_new ORIG(0x00491080, void *(__cdecl *)(u32))
 #define operator_delete ORIG(0x00490810, void(__cdecl *)(void *))
 #define Face_ctor ORIG(0x00488b90, void *(__thiscall *)(void *))
@@ -543,7 +543,7 @@ void __cdecl PolyTerrainTri_ClipViaFace(void *f) {
     I32(t, 0x18) = I32(f, 0x14);
     for (s32 i = 0; i < 6; i++) U16(t, 0x1c + 2 * i) = U16(f, 0x18 + 2 * i);
   } else U8(t, 0x1b) |= 1;
-  void *item = ((void *(__fastcall *)(void *))(*(void ***)t)[0x18 / 4])(t);
+  void *item = ((void *(__fastcall *)(void *))(*(void *P32 *P32 *)t)[0x18 / 4])(t);
   RenderList_Add(g_RenderList, item);
   operator_delete(PTR(t, 8)); operator_delete(PTR(t, 0xc)); operator_delete(PTR(t, 0x10));
   operator_delete(mat); operator_delete(t);
@@ -653,6 +653,7 @@ const Hook polyface_hooks[] = {
   {0},
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test (late: needs the world palette): each Create against the
    original (this table unhooked while the original runs) on random faces:
    random face, material and screen-vertex bytes, a fake vtable (+0x10
@@ -668,7 +669,7 @@ static s32 __fastcall fake_type(void *f) { (void)f; return g_ftype; }
 static s32 __fastcall fake_colour(void *f) { U8(f, 0x3f) ^= 0x5a; return 0; }
 static void *g_fake_vt[16];
 static s32 fr(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
-typedef struct { u32 addr; void *(__fastcall *fn)(void *); u8 quad, tex; const char *name; u8 supr; } FaceCase;
+typedef struct { u32 addr; void *(__fastcall *P32 fn)(void *); u8 quad, tex; const char *P32 name; u8 supr; } FaceCase;
 static const FaceCase g_fcases[] = {
   {0x0048e590, TriWire_Create, 0, 0, "TriWire"}, {0x0048e700, TriFlat_Create, 0, 0, "TriFlat"},
   {0x0048e880, TriRemap_Create, 0, 0, "TriRemap"}, {0x0048ec30, TriFlatLit_Create, 0, 0, "TriFlatLit"},
@@ -775,7 +776,7 @@ static int t_polyface(void) {
       } else {
         /* point the screen vertices' owner at this copy: the faces share them */
         for (s32 i = 0; i < nv; i++) I32(g_face[1], 8 + 4 * i) = (s32)g_fsv[i];
-        r[1] = fc->fn(g_face[1]);
+        r[1] = NAT(fc->fn)(g_face[1]);
       }
       offs[s] = g_PolyPoolOffset; cnts[s] = g_PolyCount;
     }
@@ -927,3 +928,6 @@ static int t_terrain(void) {
   return bad;
 }
 const Test polyface_tests[] = {{"face items (U Create/ctor/ClipNear)", t_polyface}, {"terrain items", t_terrain}, {0}};
+#else
+const Test polyface_tests[] = {{0}};
+#endif

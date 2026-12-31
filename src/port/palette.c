@@ -440,6 +440,7 @@ const Hook palette_hooks[] = {
   {0x00489980, (void *)Path_Build, "Path_Build"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test: original vs port on the game's four PALT palettes (each
    loaded by both, compared deeply), then random shade, haze, colour-search
    and fade calls on the two loaded copies. Video_SetPaletteRange is pointed
@@ -447,7 +448,7 @@ const Hook palette_hooks[] = {
    and the 1-second screen fades are compared by the palettes they send. */
 #define TreeFile_ctor_orig ORIG(0x00484910, TreeFile *(__fastcall *)(TreeFile *))
 #define MemBlock_dtor_orig ORIG(0x00484780, void(__fastcall *)(MemBlock *))
-#define g_TreeFiles ((TreeFile **)0x004b2518)
+#define g_TreeFiles ((TreeFile *P32 *)0x004b2518)
 static u32 g_rec[4096], g_recn;
 static u32 fnv(const void *p, u32 n) { const u8 *b = p; u32 h = 2166136261u; while (n--) h = (h ^ *b++) * 16777619u; return h; }
 static void __cdecl rec_setpal(const u8 *rgb, u32 first, s32 count) {
@@ -638,3 +639,6 @@ int palette_test_load(Palette *p, const char *file) {
   return p->shade_tables != 0;
 }
 const Test palette_tests[] = {{"palettes (load, shade, haze, fades, gamma)", t_palette}, {0}};
+#else
+const Test palette_tests[] = {{0}};
+#endif

@@ -24,7 +24,7 @@
 #define op_delete(p) ORIG(0x00490810, void(__cdecl *)(void *))(p)
 #define Mem_Free(p) ORIG(0x00480c92, void(__cdecl *)(void *))(p)
 #define U16(p, o) (*(u16 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define CALL1(a, o, x) ORIG(a, s32(__thiscall *)(u8 *, void *))(o, x)
 #define CALL2(a, o, x, y) ORIG(a, s32(__thiscall *)(u8 *, void *, void *))(o, x, y)
 #define CALL0(a, o) ORIG(a, u32(__fastcall *)(u8 *))(o)
@@ -402,7 +402,7 @@ void __thiscall PolyAppr_ReadAttributes(u8 *a, u8 *iff) {
       u8 *m = PTR(f, 4);
       if (m) {
         I32(m, 8) = r[3]; I32(m, 4) = r[4]; U8(m, 0xe) = r[6]; U8(m, 0xf) = r[5];
-        if (U8(m, 8) & 1) ((void(__thiscall *)(u8 *))(*(void ***)f)[0x54 / 4])(f);
+        if (U8(m, 8) & 1) ((void(__thiscall *)(u8 *))(*(void *P32 *P32 *)f)[0x54 / 4])(f);
       } else {
         ORIG(0x00490820, int(__cdecl *)(char *, const void *, ...))((char *)0x004aa2a8, (const void *)0x004a5430, iff);
         Fatal((const void *)0x004aa2a8);
@@ -552,7 +552,7 @@ void __thiscall PolyAppr_ReadQuadFaces(u8 *a, u8 *iff, u8 *x) {
   I32(a, 0x20) = *(s16 *)(a + 0x18);
   U16(a, 0x18) = (u16)(U16(a, 0x18) + n);
   u8 *buf = read_whole(iff), *r = buf;
-  u8 *verts = PTR(a, 0xc), *cache = x ? PTR(x, 4) : GLOBAL(0x004b35e4, u8 *), *base = PTR(a, 0x14);
+  u8 *verts = PTR(a, 0xc), *cache = x ? PTR(x, 4) : GLOBAL(0x004b35e4, u8 *P32), *base = PTR(a, 0x14);
   for (s32 i = *(s16 *)(a + 0x18) - n; *(s16 *)(a + 0x18) > i; i++, r += 10) {
     u32 v[4];
     u8 *c[4], *p[4];
@@ -633,7 +633,7 @@ void __thiscall PolyAppr_ReadTriFaces(u8 *a, u8 *iff, u8 *x) {
   I32(a, 0x24) = *(s16 *)(a + 0x18);
   U16(a, 0x18) = (u16)(U16(a, 0x18) + n);
   u8 *buf = read_whole(iff), *r = buf;
-  u8 *verts = PTR(a, 0xc), *cache = x ? PTR(x, 4) : GLOBAL(0x004b35e4, u8 *), *base = PTR(a, 0x14);
+  u8 *verts = PTR(a, 0xc), *cache = x ? PTR(x, 4) : GLOBAL(0x004b35e4, u8 *P32), *base = PTR(a, 0x14);
   for (s32 i = *(s16 *)(a + 0x18) - n; *(s16 *)(a + 0x18) > i; i++, r += 8) {
     u32 v[3] = {U16(r, 2), U16(r, 4), U16(r, 6)};
     ((u16 *)PTR(a, 0x28))[i] = (u16)(PTR(a, 0x8c) - base);
@@ -652,7 +652,7 @@ void __thiscall PolyAppr_ReadVTRI(u8 *a, u8 *iff, u8 *x) {
   s32 n = (s32)((u32)I32(iff, 0x90) >> 3);
   U16(a, 0x18) = (u16)(U16(a, 0x18) + n);
   u8 *buf = read_whole(iff), *r = buf;
-  u8 *verts = PTR(a, 0xc), *cache = x ? PTR(x, 4) : GLOBAL(0x004b35e4, u8 *), *base = PTR(a, 0x14);
+  u8 *verts = PTR(a, 0xc), *cache = x ? PTR(x, 4) : GLOBAL(0x004b35e4, u8 *P32), *base = PTR(a, 0x14);
   for (s32 i = *(s16 *)(a + 0x18) - n; *(s16 *)(a + 0x18) > i; i++, r += 8) {
     u32 v[3] = {r[1], r[2], r[3]};
     ((u16 *)PTR(a, 0x28))[i] = (u16)(PTR(a, 0x8c) - base);
@@ -686,7 +686,7 @@ s32 __thiscall Bitmap_Alloc_(u8 *b, const u8 *name, u32 w_, u32 h_) {
   u8 *row = PTR(b, 4);
   for (s32 i = 0; *(s16 *)(b + 0x14) + 20 > i; i++) {
     if (*(s16 *)(b + 0x14) == i) row = PTR(b, 4);
-    ((u8 **)PTR(b, 0x20))[i] = row;
+    ((u8 *P32 *)PTR(b, 0x20))[i] = row;
     row += w;
   }
   u8 *v = PTR(b, 0x1c);
@@ -1027,7 +1027,7 @@ u8 *__thiscall SuprApprInst_ctor(u8 *p, u8 *a, void *owner) {
   u8 *e = PTR(a, 0xa8);
   for (s32 i = 0; I32(a, 0xac) > i; i++, e += 0xe) {
     u8 *f = PTR(a, 0x14) + ((u16 *)PTR(a, 0x28))[*(s16 *)e];
-    ((void(__thiscall *)(u8 *, void *))(*(void ***)f)[0x2c / 4])(f, PTR(p, 8));
+    ((void(__thiscall *)(u8 *, void *))(*(void *P32 *P32 *)f)[0x2c / 4])(f, PTR(p, 8));
   }
   return p;
 }
@@ -1039,7 +1039,7 @@ void __fastcall SuprApprInst_dtor(u8 *p) {
   u8 *fs = PTR(p, 0x18);
   s32 n = *(s16 *)(a + 0x4c);
   if (l && n > 0)
-    for (; n; n--, l++) { u8 *f = fs + *l; ((void(__fastcall *)(u8 *))(*(void ***)f)[0x24 / 4])(f); }
+    for (; n; n--, l++) { u8 *f = fs + *l; ((void(__fastcall *)(u8 *))(*(void *P32 *P32 *)f)[0x24 / 4])(f); }
   ORIG(0x00488550, void(__fastcall *)(u8 *))(p);
 }
 
@@ -1082,6 +1082,7 @@ const Hook loader_hooks[] = {
   {0x00464180, (void *)PolyAppr_ReadParts, "PolyAppr_ReadParts"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- the arena: never reused (opened files stay linked into the game's
    lists and caches), each side gets a fresh region; a word that differs
    is still equal when both sides point to the same offset in their own
@@ -1182,7 +1183,7 @@ static int t_loadmodels(void) {
       g_base = g_used; g_nalloc = 0; g_nfree = 0;
       arena_on(1);
       u32 w = load_model(g_models[m], wiff);
-      if (w) ((void(__thiscall *)(void *, u32))(*(void ***)w)[0])((void *)w, 1);
+      if (w) ((void(__thiscall *)(void *, u32))(*(void *P32 *P32 *)w)[0])((void *)w, 1);
       arena_on(0);
       g_used = (g_used + 0xffff) & ~0xffffu;
     }
@@ -1197,10 +1198,10 @@ static int t_loadmodels(void) {
       if (r[s]) {   /* an instance, then delete both (vt 4 CreateInstance, vt 0 deleting dtor) */
         static u8 own[0x100];   /* one owner for both sides: the instance stores its address */
         for (int k = 0; k < 0x100; k++) own[k] = 0;
-        void **vt = *(void ***)r[s];
+        void **vt = *(void *P32 *P32 *)r[s];
         u8 *in = ((u8 *(__thiscall *)(void *, void *))vt[1])((void *)r[s], own);
         g_inst_off[s] = in ? (u32)(in - g_arena) - st[s] : 0xffffffff;
-        if (in) ((void(__thiscall *)(void *, u32))(*(void ***)in)[0])(in, 1);
+        if (in) ((void(__thiscall *)(void *, u32))(*(void *P32 *P32 *)in)[0])(in, 1);
         ((void(__thiscall *)(void *, u32))vt[0])((void *)r[s], 1);
       }
       arena_on(0);
@@ -1234,7 +1235,7 @@ static int t_loadmodels(void) {
    in the shipped models), then the sub-appearance released; each side in
    its own arena region, compared as in "load models" */
 static int t_suprmats(void) {
-  static const struct { const char *nm; s32 dist; } ent[] = {{"BESUP", -256}, {"ASSUPER", 6400}, {"DEPOSUPE", -256}, {"BABHNG", 128000}, {"KHANG", -256}};
+  static const struct { const char *P32 nm; s32 dist; } ent[] = {{"BESUP", -256}, {"ASSUPER", 6400}, {"DEPOSUPE", -256}, {"BABHNG", 128000}, {"KHANG", -256}};
   static u8 e[16], rec[8];
   static u32 alog0[4096];
   static u8 pre[1u << 20];
@@ -1306,3 +1307,6 @@ static int t_suprmats(void) {
   return bad;
 }
 const Test loader_late_tests[] = {{"load models", t_loadmodels}, {"supr mats", t_suprmats}, {0}};
+#else
+const Test loader_late_tests[] = {{0}};
+#endif

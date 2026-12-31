@@ -8,10 +8,10 @@
 #include "trace.h"
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
-#define P(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define P(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define B(a) GLOBAL(a, u8)
 
-#define BANK GLOBAL(0x004a3a74, u8 *)
+#define BANK GLOBAL(0x004a3a74, u8 *P32)
 #define SRC ((const char *)0x004a0dd8)
 
 #define FatalError ORIG(0x004702b0, void(__cdecl *)(const char *, ...))
@@ -99,8 +99,8 @@ void __thiscall Globals_LoadFonts(u8 *g, u8 *f) {
   u8 *nm = names;
   for (s32 i = 0; i < I32(g, 0x54); i++, nm += 5) {
     if (!FindChunk(f, *(u32 *)nm, 0)) FatalError((const char *)0x004a0e04, nm);
-    ((u8 **)P(g, 0x58))[i] = Mem_Alloc((u32)I32(f, 0x90));
-    File_Read(f, ((u8 **)P(g, 0x58))[i], I32(f, 0x90));
+    ((u8 *P32 *)P(g, 0x58))[i] = Mem_Alloc((u32)I32(f, 0x90));
+    File_Read(f, ((u8 *P32 *)P(g, 0x58))[i], I32(f, 0x90));
     skip_chunk(f);
   }
   IffFile_ExitForm(f);
@@ -154,6 +154,7 @@ const Hook globload_hooks[] = {
   {0x0040f4a0, (void *)Audio_LoadBank, "Audio_LoadBank"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: every hook against the original on the same random state */
 static u32 g_gb_seed, g_gb_fold;
 static u8 g_gb_g[0x60], g_gb_f[0xa4], g_gb_pool[6][0x40], g_gb_bank[0x1400], g_gb_bank2[0x1400];
@@ -245,7 +246,7 @@ static int t_globload(void) {
       I32(g_gb_bank, 8) = gb_rand() & 1 ? (gb_rand() & 1 ? gb_r(0x21, 0x23) : gb_r(0, 0x23)) : (s32)gb_word();
       B(0x004a3a48) = gb_rand() % 4 ? 1 : 0;
       B(0x0049f718) = gb_rand() & 1;
-      GLOBAL(0x004a3a74, u8 *) = gb_rand() & 1 ? g_gb_bank : 0;
+      GLOBAL(0x004a3a74, u8 *P32) = gb_rand() & 1 ? g_gb_bank : 0;
       s32 which = gb_rand() & 1 ? 1 : gb_r(-1, 3);
       for (int j = 0; j < ND; j++) { wd[j] = defs[j]; if (wd[j].addr == x) wd[j].addr = 0; }
       trace_begin(wd, ND);
@@ -267,3 +268,6 @@ static int t_globload(void) {
   return bad;
 }
 const Test globload_tests[] = {{"globals loading", t_globload}, {0}};
+#else
+const Test globload_tests[] = {{0}};
+#endif

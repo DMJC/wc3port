@@ -10,16 +10,16 @@
 #include "trace.h"
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
-#define P(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define P(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define B(a) GLOBAL(a, u8)
 
 #define HWND GLOBAL(0x004a5aac, u32)
 #define DIB_MODE B(0x0049f984)
-#define BITS GLOBAL(0x0049f968, u8 *)       /* the 640x480 frame */
+#define BITS GLOBAL(0x0049f968, u8 *P32)       /* the 640x480 frame */
 #define DIB GLOBAL(0x0049f96c, u32)
-#define BMI GLOBAL(0x0049f964, u8 *)
-#define LOGPAL_ENTRIES GLOBAL(0x0049f970, u8 *)
-#define LOGPAL GLOBAL(0x0049f974, void *)
+#define BMI GLOBAL(0x0049f964, u8 *P32)
+#define LOGPAL_ENTRIES GLOBAL(0x0049f970, u8 *P32)
+#define LOGPAL GLOBAL(0x0049f974, void *P32)
 #define HPAL GLOBAL(0x0049f978, u32)
 #define PAL_DIRTY B(0x0049f99c)
 #define DEPTH GLOBAL(0x0049f9a4, s32)
@@ -47,24 +47,24 @@ typedef int(__stdcall *PostMessageA_t)(u32, u32, u32, u32);
 typedef int(__stdcall *SetWindowPos_t)(u32, u32, int, int, int, int, u32);
 typedef int(__stdcall *ShowWindow_t)(u32, int);
 typedef u32(__stdcall *EnableMenuItem_t)(u32, u32, u32);
-#define GetDC GLOBAL(0x004b5468, GetDC_t)
-#define ReleaseDC GLOBAL(0x004b546c, ReleaseDC_t)
-#define GetDeviceCaps GLOBAL(0x004b52f8, GetDeviceCaps_t)
-#define DeleteObject GLOBAL(0x004b52ec, DeleteObject_t)
-#define CreatePalette GLOBAL(0x004b52f0, CreatePalette_t)
-#define CreateDIBSection GLOBAL(0x004b52fc, CreateDIBSection_t)
-#define SelectPalette GLOBAL(0x004b5308, SelectPalette_t)
-#define RealizePalette GLOBAL(0x004b5304, RealizePalette_t)
-#define StretchDIBits GLOBAL(0x004b5300, StretchDIBits_t)
-#define ValidateRect GLOBAL(0x004b545c, ValidateRect_t)
-#define InvalidateRect GLOBAL(0x004b5464, InvalidateRect_t)
-#define GetWindowLongA GLOBAL(0x004b5438, GetWindowLongA_t)
-#define SetWindowLongA GLOBAL(0x004b5454, SetWindowLongA_t)
-#define ShowCursor GLOBAL(0x004b543c, ShowCursor_t)
-#define PostMessageA GLOBAL(0x004b5458, PostMessageA_t)
-#define SetWindowPos GLOBAL(0x004b542c, SetWindowPos_t)
-#define ShowWindow GLOBAL(0x004b5444, ShowWindow_t)
-#define EnableMenuItem GLOBAL(0x004b5460, EnableMenuItem_t)
+#define GetDC NAT(GLOBAL(0x004b5468, GetDC_t P32))
+#define ReleaseDC NAT(GLOBAL(0x004b546c, ReleaseDC_t P32))
+#define GetDeviceCaps NAT(GLOBAL(0x004b52f8, GetDeviceCaps_t P32))
+#define DeleteObject NAT(GLOBAL(0x004b52ec, DeleteObject_t P32))
+#define CreatePalette NAT(GLOBAL(0x004b52f0, CreatePalette_t P32))
+#define CreateDIBSection NAT(GLOBAL(0x004b52fc, CreateDIBSection_t P32))
+#define SelectPalette NAT(GLOBAL(0x004b5308, SelectPalette_t P32))
+#define RealizePalette NAT(GLOBAL(0x004b5304, RealizePalette_t P32))
+#define StretchDIBits NAT(GLOBAL(0x004b5300, StretchDIBits_t P32))
+#define ValidateRect NAT(GLOBAL(0x004b545c, ValidateRect_t P32))
+#define InvalidateRect NAT(GLOBAL(0x004b5464, InvalidateRect_t P32))
+#define GetWindowLongA NAT(GLOBAL(0x004b5438, GetWindowLongA_t P32))
+#define SetWindowLongA NAT(GLOBAL(0x004b5454, SetWindowLongA_t P32))
+#define ShowCursor NAT(GLOBAL(0x004b543c, ShowCursor_t P32))
+#define PostMessageA NAT(GLOBAL(0x004b5458, PostMessageA_t P32))
+#define SetWindowPos NAT(GLOBAL(0x004b542c, SetWindowPos_t P32))
+#define ShowWindow NAT(GLOBAL(0x004b5444, ShowWindow_t P32))
+#define EnableMenuItem NAT(GLOBAL(0x004b5460, EnableMenuItem_t P32))
 
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
 #define Window_FixClientSize ORIG(0x00404b90, u8(__cdecl *)(u32, u32))
@@ -111,9 +111,9 @@ u8 __cdecl App_HandleMessage(u32 hwnd, u32 msg, u32 wp, u32 lp) {
       ValidateRect(hwnd, 0);
       return 1;
     case 0x10: {
-      u8 *m = GLOBAL(0x004a3a74, u8 *);
+      u8 *m = GLOBAL(0x004a3a74, u8 *P32);
       if (m) { Movie_dtor(m); op_delete(m); }
-      GLOBAL(0x004a3a74, u8 *) = 0;
+      GLOBAL(0x004a3a74, u8 *P32) = 0;
       return 0;
     }
     case 0x1c:
@@ -159,8 +159,8 @@ u8 __cdecl App_HandleMessage(u32 hwnd, u32 msg, u32 wp, u32 lp) {
     case 0x116:
       if (!DIB_MODE) {
         EnableMenuItem(wp, 0xf010, 1);
-        u8 *dd = GLOBAL(0x004a3290, u8 *);
-        if (dd) ((u32(__stdcall *)(u8 *))(*(void ***)dd)[0x28 / 4])(dd);
+        u8 *dd = GLOBAL(0x004a3290, u8 *P32);
+        if (dd) ((u32(__stdcall *)(u8 *))(*(void *P32 *P32 *)dd)[0x28 / 4])(dd);
       }
       if (!CURSOR_HIDDEN) return 0;
       ShowCursor(1);
@@ -276,7 +276,7 @@ void __cdecl Video_ClearScreen(void) {
     X_Present(BITS, 0, 0x1e0);
     return;
   }
-  if (Surface_ClearBlt(GLOBAL(0x004a3294, u8 *), 0) && Surface_ClearBlt(GLOBAL(0x004a3298, u8 *), 0)) return;
+  if (Surface_ClearBlt(GLOBAL(0x004a3294, u8 *P32), 0) && Surface_ClearBlt(GLOBAL(0x004a3298, u8 *P32), 0)) return;
   clear_locked();
   clear_locked();
 }
@@ -306,7 +306,7 @@ void __cdecl Video_PresentRows(u8 *unused, s32 y, s32 n) {
     ReleaseDC(HWND, dc);
     return;
   }
-  if (!GLOBAL(0x004a3294, u8 *)) return;
+  if (!GLOBAL(0x004a3294, u8 *P32)) return;
   u8 *p = Video_LockSurface();
   if (p) put_rows(p, y, n);
   if (n >= 0x1e0) return;
@@ -337,6 +337,7 @@ const Hook video_hooks[] = {
   {0x00405a00, (void *)Video_CopyDIBRows, "Video_CopyDIBRows"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: every hook against the original on the same random state */
 static u32 g_vd_seed, g_vd_fold, g_vd_ddvt[16], g_vd_pitch;
 static u8 g_vd_bits[0x4b000], g_vd_surf[0x400 * 0x1e0], g_vd_bmi[0x430], g_vd_logpal[0x404], g_vd_dd[4], g_vd_movie[8];
@@ -399,7 +400,7 @@ static int t_video(void) {
   enum { ND = sizeof defs / sizeof defs[0], T0 = ND - VD_NI - 1, NH = sizeof video_hooks / sizeof video_hooks[0] - 1 };
   static TraceDef wd[ND];
   g_vd_ddvt[0x28 / 4] = (u32)g_trace_thunks[ND - 1];
-  *(u32 **)g_vd_dd = g_vd_ddvt;
+  *(u32 *P32 *)g_vd_dd = g_vd_ddvt;
   u8 keepb[VD_NB], keeppal[0x300];
   u32 keepw[VD_NW];
   for (int i = 0; i < VD_NB; i++) keepb[i] = B(g_vd_b[i]);
@@ -423,9 +424,9 @@ static int t_video(void) {
         for (u32 i = 0; i < sizeof g_vd_surf / 4; i++) ((u32 *)g_vd_surf)[i] = v = v * 1664525u + 1013904223u;
       }
       BITS = g_vd_bits; BMI = g_vd_bmi; LOGPAL_ENTRIES = g_vd_logpal + 4; LOGPAL = g_vd_logpal;
-      GLOBAL(0x004a3290, u8 *) = vd_rand() & 1 ? g_vd_dd : 0;
+      GLOBAL(0x004a3290, u8 *P32) = vd_rand() & 1 ? g_vd_dd : 0;
       GLOBAL(0x004a3294, u32) = vd_rand() % 4 ? vd_word() : 0;
-      GLOBAL(0x004a3a74, u8 *) = vd_rand() & 1 ? g_vd_movie : 0;
+      GLOBAL(0x004a3a74, u8 *P32) = vd_rand() & 1 ? g_vd_movie : 0;
       DEPTH = vd_rand() & 1 ? 8 : vd_r(4, 32);
       g_vd_pitch = vd_rand() & 1 ? 0x280 : (u32)vd_r(0x280, 0x400) & ~3u;
       PITCH = (s32)g_vd_pitch;
@@ -469,3 +470,6 @@ static int t_video(void) {
   return bad;
 }
 const Test video_tests[] = {{"video", t_video}, {0}};
+#else
+const Test video_tests[] = {{0}};
+#endif

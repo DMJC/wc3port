@@ -15,8 +15,8 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(o, off, T) ((T)((*(void ***)(o))[(off) / 4]))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(o, off, T) ((T)((*(void *P32 *P32 *)(o))[(off) / 4]))
 
 #define Input_PollDevices ORIG(0x004083f0, void(__cdecl *)(void))
 #define Music_UpdateFlightTune ORIG(0x00439520, void(__fastcall *)(u8 *))
@@ -56,20 +56,20 @@
 #define NavRoute_Prev ORIG(0x00468fd0, u8(__thiscall *)(u8 *, u32))
 
 typedef void(__cdecl *PresentFn)(u8 *, s32, s32, s32, s32);
-#define g_Screen GLOBAL(0x0049f97c, u8 *)
-#define g_Present GLOBAL(0x0049f9bc, PresentFn)
-#define g_CockpitShapes GLOBAL(0x004a2208, u8 **)
-#define g_NavDust GLOBAL(0x004a270c, u8 *)
-#define g_NavStars GLOBAL(0x004a2710, u8 *)
+#define g_Screen GLOBAL(0x0049f97c, u8 *P32)
+#define g_Present NAT(GLOBAL(0x0049f9bc, PresentFn P32))
+#define g_CockpitShapes GLOBAL(0x004a2208, u8 *P32 *P32)
+#define g_NavDust GLOBAL(0x004a270c, u8 *P32)
+#define g_NavStars GLOBAL(0x004a2710, u8 *P32)
 #define g_NavMapFlag GLOBAL(0x004a26e0, u8)
-#define g_NavTarget GLOBAL(0x004a3f5c, u8 *)
-#define g_NavTerrain GLOBAL(0x004a3f60, u8 *)
+#define g_NavTarget GLOBAL(0x004a3f5c, u8 *P32)
+#define g_NavTerrain GLOBAL(0x004a3f60, u8 *P32)
 #define g_TgtAnimFrame GLOBAL(0x004a3f64, s32)
-#define g_TgtAnimFor GLOBAL(0x004a3f68, u8 *)
-#define g_Mission GLOBAL(0x004a41ac, u8 *)
-#define g_RenderList GLOBAL(0x004a5a48, u8 *)
+#define g_TgtAnimFor GLOBAL(0x004a3f68, u8 *P32)
+#define g_Mission GLOBAL(0x004a41ac, u8 *P32)
+#define g_RenderList GLOBAL(0x004a5a48, u8 *P32)
 #define g_Sound ((u8 *)0x004a9580)
-#define g_Fonts GLOBAL(0x004a95d0, u8 **)
+#define g_Fonts GLOBAL(0x004a95d0, u8 *P32 *P32)
 #define g_Language GLOBAL(0x004a9720, s32)
 #define g_Key GLOBAL(0x004a9b80, s32)
 #define g_FrameTicks GLOBAL(0x004ab280, s32)
@@ -129,7 +129,7 @@ void __fastcall NavMap_SetObjective(u8 *nm) {
   if (k > 6) return;
   if (k < 3) {
     u8 *m = PTR(nm, 8);
-    PTR(nm, 0x50) = I32(m, 0x23) > arg ? PTR(PTR(m, 0x27) + arg * 16, 0) : *(u8 *volatile *)0;
+    PTR(nm, 0x50) = I32(m, 0x23) > arg ? PTR(PTR(m, 0x27) + arg * 16, 0) : *(u8 *volatile P32 *)0;
   } else PTR(nm, 0x54) = PartList_FindById(PTR(nm, 8) + 0x3b, arg);
 }
 
@@ -423,6 +423,7 @@ const Hook navmap_hooks[] = {
   {0, 0, 0}
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: a nav map over a random mission, layout, route, camera,
    target and screen; every callee is a stub that folds its arguments
    (the trace log keeps only the first 256 calls) */
@@ -568,12 +569,12 @@ static int t_navmap(void) {
     I32(NB(NM_SCR), 4) = nmr(0, 50); I32(NB(NM_SCR), 8) = nmr(0, 50); I32(NB(NM_SCR), 0xc) = nmr(320, 640); I32(NB(NM_SCR), 0x10) = nmr(200, 480);
     /* globals */
     NMG(*g = (u8)rng_next());
-    GLOBAL(0x49f97c, u8 *) = NB(NM_SCR); GLOBAL(0x49f9bc, void *) = g_trace_thunks[39]; GLOBAL(0x4a2208, u8 *) = NB(NM_SHP);
+    GLOBAL(0x49f97c, u8 *P32) = NB(NM_SCR); GLOBAL(0x49f9bc, void *P32) = g_trace_thunks[39]; GLOBAL(0x4a2208, u8 *P32) = NB(NM_SHP);
     g_NavDust = nmr(0, 1) ? NB(NM_STAR) + 0x10 : 0; g_NavStars = nmr(0, 1) ? NB(NM_STAR) : 0;
     u8 *tgt = NB(NM_OBJ) + 0xe0 * nmr(0, 1);
     g_NavTarget = x == 0x00446380 || nmr(0, 1) ? tgt : 0; g_NavTerrain = nmr(0, 1) ? NB(NM_TER) : 0;
     g_TgtAnimFrame = nmr(0, 6); g_TgtAnimFor = nmr(0, 2) ? tgt : NB(NM_OBJ) + 0xe0 * nmr(0, 1);
-    GLOBAL(0x4a41ac, u8 *) = m; GLOBAL(0x4a95d0, u8 *) = NB(NM_FONT); g_Language = nmr(0, 3) ? 0 : 1; g_FrameTicks = nmr(0, 0x20);
+    GLOBAL(0x4a41ac, u8 *P32) = m; GLOBAL(0x4a95d0, u8 *P32) = NB(NM_FONT); g_Language = nmr(0, 3) ? 0 : 1; g_FrameTicks = nmr(0, 0x20);
     g_GridHalf = nmr(0x40, 0x4000); g_NavInit = (u8)nmr(0, 3); g_NavScale = nmr(1, 8); g_NavInit2 = (u8)nmr(0, 1); g_TgtAnimTimer = nmr(0, 0x20);
     g_ViewCx = (s16)nmr(0, 640); g_ViewCy = (s16)nmr(0, 480); g_ViewFx = nmr(0x100, 0x20000); g_ViewFy = nmr(0x100, 0x20000);
     for (int k = 0; k < 3; k++) g_ViewPos[k] = nmr(-0x40000, 0x40000);
@@ -617,3 +618,6 @@ static int t_navmap(void) {
   return bad;
 }
 const Test navmap_tests[] = {{"nav map", t_navmap}, {0}};
+#else
+const Test navmap_tests[] = {{0}};
+#endif

@@ -16,19 +16,19 @@
 PortMovieHook port_movie_hook;
 
 /* ---- original globals */
-#define g_MoviePlayer GLOBAL(0x004a24cc, MoviePlayer *)
+#define g_MoviePlayer GLOBAL(0x004a24cc, MoviePlayer *P32)
 #define g_MovieFramesShown GLOBAL(0x004a24bc, s32)
 #define g_MovieFramesLate GLOBAL(0x004a24e0, s32)
-#define g_MovieSubBuf GLOBAL(0x004a24c0, u8 *)       /* 640x38 subtitle strip */
+#define g_MovieSubBuf GLOBAL(0x004a24c0, u8 *P32)       /* 640x38 subtitle strip */
 #define g_MovieSkip GLOBAL(0x004a24c4, u8)
 #define g_MovieJoySkip GLOBAL(0x004a24c8, u8)
 #define g_MovieLastShot GLOBAL(0x004a24d0, u8)
 #define g_MovieBranchIdx GLOBAL(0x004a24d4, s32)
-#define g_CreditsPlayer GLOBAL(0x004a24d8, u8 *)
+#define g_CreditsPlayer GLOBAL(0x004a24d8, u8 *P32)
 #define g_GammaKeyRepeat GLOBAL(0x004a24e4, s32)
 #define g_MovieBranch ((u32 *)0x004aaa50)            /* [0] current, [1+i] queued */
-#define g_MovieBranchSubs ((void **)0x004aaa80)
-#define g_MoviePalette GLOBAL(0x004aacf8, u8 *)
+#define g_MovieBranchSubs ((void *P32 *)0x004aaa80)
+#define g_MoviePalette GLOBAL(0x004aacf8, u8 *P32)
 #define g_JoyLastPress GLOBAL(0x004aad00, s64)
 #define g_JoyHeld GLOBAL(0x004aabe8, u8)
 #define g_DoublePressTicks GLOBAL(0x004aabf0, s64)
@@ -38,15 +38,15 @@ PortMovieHook port_movie_hook;
 #define g_HalfResOk GLOBAL(0x0049f73c, u8)
 #define g_HalfResOption GLOBAL(0x0049f740, u8)
 #define g_Gamma GLOBAL(0x0049f744, u32)
-#define g_ScreenBuf GLOBAL(0x0049f980, u8 **)
+#define g_ScreenBuf GLOBAL(0x0049f980, u8 *P32 *P32)
 #define g_GameUpdates GLOBAL(0x0049f98c, u8)          /* cleared while a movie plays */
 #define g_MenuCommand GLOBAL(0x0049f988, u8)
 #define g_Paused GLOBAL(0x0049f984, u8)
 #define g_Fading GLOBAL(0x0049f9a0, u8)
 #define g_AppActive GLOBAL(0x004a7e48, u8)
-#define g_DDPrimary GLOBAL(0x004a3294, void *)
-#define g_DDBack GLOBAL(0x004a3298, void *)
-#define g_DDHalfRes GLOBAL(0x004a329c, void *)
+#define g_DDPrimary GLOBAL(0x004a3294, void *P32)
+#define g_DDBack GLOBAL(0x004a3298, void *P32)
+#define g_DDHalfRes GLOBAL(0x004a329c, void *P32)
 #define g_ScreenPitch GLOBAL(0x004a32ac, s32)
 #define g_KeyDown ((volatile u8 *)0x004b2180)
 #define g_KeyEventCount GLOBAL(0x004a7e28, u32)
@@ -95,17 +95,17 @@ typedef struct { s32 key, unk, type; } KeyEvent;
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
 #define ll_div ORIG(0x00490890, s64(__stdcall *)(s64, s64))
 typedef HANDLE(__stdcall *CreateThreadFn)(void *, u32, void *, void *, u32, u32 *);
-#define k_CreateThread (*(CreateThreadFn *)0x004b5320)
-#define k_TerminateThread (*(BOOL(__stdcall **)(HANDLE, u32))0x004b531c)
-#define k_CloseHandle (*(BOOL(__stdcall **)(HANDLE))0x004b5314)
+#define k_CreateThread NAT(*(CreateThreadFn P32 *)0x004b5320)
+#define k_TerminateThread NAT(*(BOOL(__stdcall *P32 *)(HANDLE, u32))0x004b531c)
+#define k_CloseHandle NAT(*(BOOL(__stdcall *P32 *)(HANDLE))0x004b5314)
 
-#define COM(obj, off, type) ((type)((*(void ***)(obj))[(off) / 4]))
+#define COM(obj, off, type) ((type)((*(void *P32 *P32 *)(obj))[(off) / 4]))
 typedef s32(__stdcall *DdsLockFn)(void *, void *, void *, u32, void *);
 typedef s32(__stdcall *DdsUnlockFn)(void *, void *);
 typedef s32(__stdcall *DdsBltFn)(void *, void *, void *, void *, u32, void *);
 typedef s32(__stdcall *DdsFlipFn)(void *, void *, u32);
 typedef void(__thiscall *MpStopFn)(MoviePlayer *);
-#define MP_StopAudio(mp) ((MpStopFn)((void **)(mp)->base.vtable)[5])(mp)
+#define MP_StopAudio(mp) ((MpStopFn)((void *P32 *)(mp)->base.vtable)[5])(mp)
 
 static void load_palette(void) {
   mem_cpy(g_PaletteRGB6, g_MoviePalette, 0x300);
@@ -235,7 +235,7 @@ s32 __thiscall MoviePlayer_PresentFrame(MoviePlayer *mp, s32 late) {
   u8 new_pal = shot != g_MovieLastShot;
   g_MovieLastShot = shot;
   void *frame = m->frames[m->head];
-  if (new_pal) st->vtable->getPalette(st, shot, &g_MoviePalette);
+  if (new_pal) NAT(st->vtable->getPalette)(st, shot, &g_MoviePalette);
   XanDecoder_DecodeFrame(g_MoviePlayer->decoder, frame, 0);
   if (new_pal && !g_DDBack) {
     load_palette();
@@ -395,9 +395,9 @@ u8 __cdecl Movie_WndProc(HANDLE hwnd, u32 msg, u32 wp, u32 lp) {
    the stream reads it unbuffered; the stream's file_base becomes the
    member's offset. */
 s32 __thiscall Movie_ReopenDirect(FileBase *f, SigStreamer *s) {
-  HANDLE h;
+  HANDLE P32 h;
   if (f->is_open && !(f->flags & 0x40)) {
-    FileBase *r = f->root ? f->root : f;
+    FileBase *r = f->root ? (FileBase *)f->root : f;
     if (File_OpenWin32(r->name, 1, &h, 0x20000000) == 0) {
       s32 pos = f->pos;
       File_Close(f);
@@ -456,11 +456,11 @@ s32 __cdecl Movie_Play(const char *name, u32 arg2, s32 language, u8 sound, u8 fa
   StreamHandler *st = &s->base;
   if (!((XlInitCbFn)st->vtable->initStreamer_callbacks)(st, CB_READ, (u32)&file, CB_SEEK, (u32)&file, 0))
     FatalError(S_SIGSTREAMER_INIT, name);
-  st->vtable->setLanguage(st, (s8)language);
+  NAT(st->vtable->setLanguage)(st, (s8)language);
   Keyboard_Poll();
   WndProc_PushHandler((void *)0x0041c700);
   Movie_ReopenDirect(&file, s);
-  st->vtable->getPalette(st, st->shot, &g_MoviePalette);
+  NAT(st->vtable->getPalette)(st, st->shot, &g_MoviePalette);
   g_GameUpdates = 0;
   u8 font = Movie_PickFont(1);
   if (st->width != 320 || st->height != 165) g_HalfResOk = g_HalfResOption = 0;
@@ -513,7 +513,7 @@ s32 __cdecl Movie_Play(const char *name, u32 arg2, s32 language, u8 sound, u8 fa
   g_MoviePlayer = 0;
   Mem_Free(g_MovieSubBuf);
   g_MovieSubBuf = 0;
-  if (s) st->vtable->deleting_dtor(st, 1);
+  if (s) NAT(st->vtable->deleting_dtor)(st, 1);
   XanDecoder_Destroy(mp.decoder);
   MovieText_ClearFont();
   File_Close(&file);
@@ -524,7 +524,7 @@ s32 __cdecl Movie_Play(const char *name, u32 arg2, s32 language, u8 sound, u8 fa
 /* ---- in-flight comm videos */
 
 static void inflight_free(InflightMovie *v) {
-  if (v->streamer) v->streamer->base.vtable->deleting_dtor(&v->streamer->base, 1);
+  if (v->streamer) NAT(v->streamer->base.vtable->deleting_dtor)(&v->streamer->base, 1);
   if (v->file) { File_Close(v->file); op_delete(v->file); }
   XanDecoder_Destroy(v->decoder);
 }
@@ -571,9 +571,9 @@ s32 __cdecl Movie_StreamSeek(u32 ctx, u32 pos) { ((FileBase *)ctx)->pos = pos; r
 
 /* 0041c1f0 */
 s32 __thiscall Movie_DecodeNextFrame(InflightMovie *v, u8 *out) {
-  void *frame;
+  void *P32 frame;
   StreamHandler *st = &v->streamer->base;
-  if (!st->vtable->readNextVideoFrame(st, &frame)) return 0;
+  if (!NAT(st->vtable->readNextVideoFrame)(st, &frame)) return 0;
   XanDecoder_DecodeFrame(v->decoder, frame, out);
   v->frame++;
   return 1;

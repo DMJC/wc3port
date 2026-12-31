@@ -260,6 +260,7 @@ SA_WINAPI u32 u_LoadAcceleratorsA(u32 inst, const char *name) { return 0x0003000
 SA_WINAPI int u_LoadStringA(u32 inst, u32 id, char *buf, int n) { return sa_load_string(id, buf, n); }
 SA_WINAPI int u_MessageBoxA(u32 hwnd, const char *text, const char *caption, u32 type) {
   sa_log("MessageBox [%s]: %s\n", caption ? caption : "", text ? text : "");
+  if (sa_env("WC3SA_MBTRACE")) sa_backtrace("MessageBox");   /* (debugging: who asked) */
   if (!sa_env("WC3SA_NOMSGBOX")) SDL_ShowSimpleMessageBox(0x10, caption ? caption : "Wing Commander III", text ? text : "", sa_window);
   return (type & 0xf) == 4 || (type & 0xf) == 3 ? 6 : 1;   /* IDYES / IDOK */
 }

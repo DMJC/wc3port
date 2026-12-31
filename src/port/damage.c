@@ -18,7 +18,7 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define SHL(x, n) ((s32)((u32)(x) << (n)))
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
@@ -41,7 +41,7 @@
 #define CDamageFactory_InitInstance ORIG(0x00424710, void(__thiscall *)(u8 *, u8 *))
 #define CDamage_Init_ ORIG(0x00424720, void(__thiscall *)(u8 *, u8 *))
 #define CDamage_dtor_ ORIG(0x004247c0, void(__fastcall *)(u8 *))
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
 #define g_FrameTime GLOBAL(0x004ab280, s32)
 #define g_ErrorMsg ((char *)0x004aa2a8)
 #define g_GameMode GLOBAL(0x004a41c8, s32)
@@ -282,6 +282,7 @@ const Hook damage_hooks[] = {
   {0x004247c0, (void *)CapitalDamage_dtor, "CapitalDamage_dtor"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test: against the original with recorded callees */
 typedef struct {
   u8 pad[0x20], d[0x60], fac[0x40], ship[0x100], sys[4][4], file[0xa0], heap[0x100];
@@ -445,3 +446,6 @@ static int t_damage(void) {
   return bad;
 }
 const Test damage_tests[] = {{"damage", t_damage}, {0}};
+#else
+const Test damage_tests[] = {{0}};
+#endif

@@ -11,8 +11,8 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(o, off, T) ((T)((*(void ***)(o))[(off) / 4]))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(o, off, T) ((T)((*(void *P32 *P32 *)(o))[(off) / 4]))
 
 #define Comms_Queue ORIG(0x00431c70, void(__cdecl *)(u8 *, u8 *, s32))
 #define rand_ ORIG(0x00491050, s32(__cdecl *)(void))
@@ -20,32 +20,32 @@
 #define Mission_GetCurrentNavPart ORIG(0x00452c20, u8 *(__fastcall *)(u8 *))
 #define PartList_FindByObject ORIG(0x0044f150, u8 *(__thiscall *)(u8 *, u8 *))
 #define Mission_GetWingmanSlot ORIG(0x0044f1b0, u8(__thiscall *)(u8 *, u8 *))
-#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 **))
+#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 *P32 *))
 #define ObjectList_Contains ORIG(0x00486ac0, s32(__thiscall *)(u8 *, u8 *))
 #define CommTarget_GetMenuItem ORIG(0x00433810, s32(__thiscall *)(u8 *, s32))
 #define RadioText_Find ORIG(0x00433830, const char *(__cdecl *)(s32))
 #define Vec3_ApproxLength ORIG(0x0046f320, s32(__cdecl *)(s32, s32, s32))
 #define Sound_Play ORIG(0x00438f60, void(__thiscall *)(u8 *, u32, s32, s32, s32))
 
-#define g_CommVideoOn GLOBAL(0x004a3358, u8 *)
+#define g_CommVideoOn GLOBAL(0x004a3358, u8 *P32)
 #define g_SoundVolume GLOBAL(0x004a3a84, s32)
 #define g_OrdersOk GLOBAL(0x004a41a0, u8)
-#define g_Mission GLOBAL(0x004a41ac, u8 *)
+#define g_Mission GLOBAL(0x004a41ac, u8 *P32)
 #define g_CommKeyUsed GLOBAL(0x004a41cc, s32)
 #define g_Key GLOBAL(0x004a9b80, s32)
 #define g_KeyMods GLOBAL(0x004a9b84, u8)
 #define g_Sound ((u8 *)0x004a9580)
 #define g_FrameTicks GLOBAL(0x004ab280, s32)
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
-#define g_CommItemObj ((u8 **)0x004b1590)
-#define g_CommTarget GLOBAL(0x004b15b8, u8 *)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
+#define g_CommItemObj ((u8 *P32 *)0x004b1590)
+#define g_CommTarget GLOBAL(0x004b15b8, u8 *P32)
 #define g_VduPage GLOBAL(0x004b15bc, u8)
 #define g_CommNames ((char *)0x004b15c0)
 #define g_CommLevel GLOBAL(0x004b16ec, s32)   /* 0x32: ship list, 0x33: one ship's orders */
 #define g_CommCount GLOBAL(0x004b16f0, s32)
 #define g_WeaponMode GLOBAL(0x004b16f4, s32)
-#define g_CommTitle GLOBAL(0x004b16f8, const char *)
-#define g_Power ((s32 **)0x004b1700)          /* indexed by the selection, -1 included */
+#define g_CommTitle GLOBAL(0x004b16f8, const char *P32)
+#define g_Power ((s32 *P32 *)0x004b1700)          /* indexed by the selection, -1 included */
 #define g_CommTimer GLOBAL(0x004b1710, s32)
 #define g_PowerSel GLOBAL(0x004b1714, s32)
 #define g_DamageCycle GLOBAL(0x004b1718, s32)
@@ -329,7 +329,7 @@ list:
   if (g_CommLevel != 0x33) {
     /* the ships that can be called: wingmen in the mission (and the target) */
     g_CommTitle = (const char *)0x004a3f8c;
-    u8 *it = 0;
+    u8 *P32 it = 0;
     for (;;) {
       if (it && PTR(it, 0x10)) it = PTR(it, 0x10);
       else if (!ObjectList_Next(g_Objects, &it)) break;
@@ -385,6 +385,7 @@ const Hook ckeys_hooks[] = {
   {0, 0, 0}
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: the key handlers over a fake cockpit (VDU state, systems,
    rails, damage groups), a pool of ships each with its comm block, and
    the key / menu globals */
@@ -406,7 +407,7 @@ static s32 k2_part(u32 ecx, const u32 *a) { return k2s(0, 2) ? (s32)(g_ck2_ar + 
 static s32 k2_bit(u32 ecx, const u32 *a) { return k2s(0, 1); }
 static s32 k2_next(u32 ecx, const u32 *a) {
   if (g_ck2_nx++ >= 2 || !k2s(0, 4)) return 0;
-  *(u8 **)a[0] = k2pool(k2s(0, 3));
+  *(u8 *P32 *)a[0] = k2pool(k2s(0, 3));
   return 1;
 }
 static s32 k2_item(u32 ecx, const u32 *a) { static const s32 ids[] = {-1, 0x66, 0x67, 0x68, 0x69, 0x6a, 0x6c, 0x6d, 0x6e, 0x75, 0x7f, 0x80};
@@ -510,3 +511,6 @@ static int t_ckeys(void) {
   return bad;
 }
 const Test ckeys_tests[] = {{"cockpit keys", t_ckeys}, {0}};
+#else
+const Test ckeys_tests[] = {{0}};
+#endif

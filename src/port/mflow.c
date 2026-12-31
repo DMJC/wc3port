@@ -37,9 +37,9 @@
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U32(p, o) (*(u32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define B(a) GLOBAL(a, u8)
-#define VT(o, off, T) ((T)((*(void ***)(o))[(off) / 4]))
+#define VT(o, off, T) ((T)((*(void *P32 *P32 *)(o))[(off) / 4]))
 
 #define crt_strncpy ORIG(0x00490b20, char *(__cdecl *)(char *, const char *, u32))
 #define crt_sprintf ORIG(0x00490820, s32(__cdecl *)(char *, const char *, ...))
@@ -197,7 +197,7 @@ u8 __fastcall Flight_Frame(u8 *m) {
 #define WaveStream_StopAll ORIG(0x004393f0, void(__fastcall *)(u8 *))
 #define Flight_ResetMissionFlags ORIG(0x004269b0, void(__cdecl *)(void))
 #define g_MissionExit GLOBAL(0x004a41c8, s32)
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
 #define g_FrameTicks GLOBAL(0x004ab280, s32)
 
 /* 00450690: fly the mission until it ends one way or another (2 done, 3 /
@@ -304,11 +304,11 @@ restart:
 #define PartList_FindByObject ORIG(0x0044f150, u8 *(__thiscall *)(u8 *, u8 *))
 #define Part_IsTeam ORIG(0x0044eaf0, u8(__fastcall *)(u8 *))
 #define Vec3_ApproxLength ORIG(0x0046f320, s32(__cdecl *)(s32, s32, s32))
-#define g_Screen GLOBAL(0x0049f97c, u8 *)
+#define g_Screen GLOBAL(0x0049f97c, u8 *P32)
 typedef void(__cdecl *PresentFn)(u8 *, s32, s32, s32, s32);
 typedef void(__cdecl *FlipFn)(void);
-#define g_Present GLOBAL(0x0049f9bc, PresentFn)
-#define g_Mission GLOBAL(0x004a41ac, u8 *)
+#define g_Present NAT(GLOBAL(0x0049f9bc, PresentFn P32))
+#define g_Mission GLOBAL(0x004a41ac, u8 *P32)
 
 /* 00450a00: the briefing still for the mission's series (its palette
    ramps first), shown until the flight starts */
@@ -412,7 +412,7 @@ u8 *__cdecl Mission_GetPlayerShip(void) { return PTR(PTR(g_Mission, 0x81), 0x76)
 
 /* 00450e30: the home base (the part flagged 0x40): its object, else its
    area's centre */
-s32 *__stdcall Mission_GetHomeBasePos(s32 *out) {
+s32 *__stdcall Mission_GetHomeBasePos(THIS_(void *this_unused) s32 *out) {
   u8 *m = g_Mission, *p = PTR(m, 0x3f);
   for (s32 i = 0; i < I32(m, 0x3b); i++, p += 0x7e) {
     if (!p || !(U32(p, 0x50) & 0x40)) continue;
@@ -689,7 +689,7 @@ void __fastcall Mission_ResetState(u8 *m) {
 #define NavRoute_Build ORIG(0x00468d50, void(__thiscall *)(u8 *, u8 *))
 #define SoundBank_Play ORIG(0x00438f60, s32(__thiscall *)(u8 *, u32, s32, s32, s32))
 #define FighterWeapons_ApplyLoadout ORIG(0x0040cee0, void(__fastcall *)(u8 *))
-#define g_Flip GLOBAL(0x0049f9b8, FlipFn)
+#define g_Flip NAT(GLOBAL(0x0049f9b8, FlipFn P32))
 #define MSGBUF ((char *)0x004aa2a8)
 
 /* skip past the chunk just read; read a chunk again from its start */
@@ -913,7 +913,7 @@ u8 __thiscall Mission_IsTeamPart(u8 *m, u8 *part) {
 }
 
 /* 00452bc0: the live, placed ships of the player's flight (flag 0x20) */
-s32 __thiscall Mission_CollectFlightShips(u8 *m, u8 **out) {
+s32 __thiscall Mission_CollectFlightShips(u8 *m, u8 *P32 *out) {
   s32 n = 0;
   for (s32 i = 0; I32(m, 0x3b) > i; i++) {
     u8 *p = PartList_Get(m + 0x3b, i), *o = PTR(p, 0x76);
@@ -977,7 +977,7 @@ u8 __fastcall Mission_IsOver(u8 *m) {
   u8 cleared = B(0x004a2d9c);
   Vec3_Length((s32 *)(pl + 0x58), &sp);
   u8 ok = X_Mission_PlayerAtBase(m);
-  u8 *bp = PartList_FindByObject(m + 0x3b, GLOBAL(0x004ab3b8, u8 *));
+  u8 *bp = PartList_FindByObject(m + 0x3b, GLOBAL(0x004ab3b8, u8 *P32));
   if (B(0x004a3524)) return 0;
   if (!cleared) return 0;
   if (ok && sp < 0x6400 && U32(bp, 0x50) & 0x40 && B(0x004a41a0)) return 1;
@@ -1061,6 +1061,7 @@ const Hook mflow_hooks[] = {
   {0x00452f50, (void *)BaseGumpStack_PopNoDelete, "BaseGumpStack_PopNoDelete"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: a mission in an arena; every callee a stub that logs its
    arguments (the trace) and folds what they point at. Two groups, each
    under the thunk limit: the frame and its helpers, and the loading and
@@ -1334,7 +1335,7 @@ static int t_mflow(void) {
         case 0x00450ef0: ret[s] = ((u8(__thiscall *)(u8 *, u8, u8))fn)(m, (u8)b1, (u8)b2); break;
         case 0x00451360: ((void(__thiscall *)(u8 *, s32))fn)(m, a2); break;
         case 0x00452b80: ret[s] = ((u8(__thiscall *)(u8 *, u8 *))fn)(m, pa); break;
-        case 0x00452bc0: ret[s] = (u32)((s32(__thiscall *)(u8 *, u8 **))fn)(m, (u8 **)FB(MF_OUT)); break;
+        case 0x00452bc0: ret[s] = (u32)((s32(__thiscall *)(u8 *, u8 *P32 *))fn)(m, (u8 *P32 *)FB(MF_OUT)); break;
         case 0x00452c20: ret[s] = (u32)((u8 *(__fastcall *)(u8 *))fn)(m); break;
         case 0x00452f10: ret[s] = (u32)((u8 *(__fastcall *)(u8 *))fn)(FB(MF_HEAP + 0x100)); break;
         case 0x00451380: case 0x00452d20: case 0x00450ec0: case 0x00452f20: case 0x00452f50: ((void(__cdecl *)(void))fn)(); break;
@@ -1358,3 +1359,6 @@ static int t_mflow(void) {
   return bad;
 }
 const Test mflow_tests[] = {{"mission flow", t_mflow}, {0}};
+#else
+const Test mflow_tests[] = {{0}};
+#endif

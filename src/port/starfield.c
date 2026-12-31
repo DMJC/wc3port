@@ -7,7 +7,7 @@
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U32(p, o) (*(u32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define Resource_ctor ORIG(0x00486f10, u8 *(__fastcall *)(u8 *))
 #define Resource_dtor ORIG(0x00486f70, void(__fastcall *)(u8 *))
 #define sf_strncpy ORIG(0x00490b20, char *(__cdecl *)(char *, const char *, u32))
@@ -30,7 +30,7 @@
 #define X_BuildTable ORIG(0x00419740, s32 *(__stdcall *)(s32, s32))
 #define X_Remap ORIG(0x0043e4d0, void(__cdecl *)(u8 *, u8 *, s32, s32, const s32 *, u8 *))
 #define X_SfDtor ORIG(0x00418bd0, void(__fastcall *)(u8 *))
-#define g_Screen GLOBAL(0x0049f97c, u32 *)        /* the screen's clip: {surface, x0, y0, x1, y1}; surface {pixels, max_x, ...} */
+#define g_Screen GLOBAL(0x0049f97c, u32 *P32)        /* the screen's clip: {surface, x0, y0, x1, y1}; surface {pixels, max_x, ...} */
 
 /* 004192e0: the four star sets (count +0x20 + 4k, stars +0x38 + 4k, 16
    bytes each): x, y = +-Random(0x100); z the same, or +-Random(+0x34) at a
@@ -219,6 +219,7 @@ const Hook starfield_hooks[] = {
   {0x0043e4d0, (void *)Lens_Remap, "Lens_Remap"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: one arena restored per side; allocations bump through it;
    stubbed values from a per-case hash and a call counter */
 #define g_RandSeed GLOBAL(0x004a834c, u32)
@@ -349,3 +350,6 @@ static int t_starfield(void) {
   return bad;
 }
 const Test starfield_tests[] = {{"starfield gen / lens", t_starfield}, {0}};
+#else
+const Test starfield_tests[] = {{0}};
+#endif

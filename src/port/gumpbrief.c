@@ -10,13 +10,13 @@
 #include "trace.h"
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
-#define P(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(g, o) (*(void ***)(g))[(o) / 4]
+#define P(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(g, o) (*(void *P32 *P32 *)(g))[(o) / 4]
 
 #define SRC_GC ((const char *)0x004a19d0)
-#define SCREEN GLOBAL(0x0049f97c, u8 *)
+#define SCREEN GLOBAL(0x0049f97c, u8 *P32)
 #define LANGUAGE GLOBAL(0x004a9720, s32)
-#define FONTS GLOBAL(0x004a95d0, u8 *)
+#define FONTS GLOBAL(0x004a95d0, u8 *P32)
 #define SND ((u8 *)0x004a9580)
 #define SND_MUTED GLOBAL(0x0049f280, s32)
 #define SND_VOLUME GLOBAL(0x0049f278, s32)
@@ -330,6 +330,7 @@ const Hook gumpbrief_hooks[] = {
   {0x00417cc0, (void *)BriefingGump_OnCommand, "BriefingGump_OnCommand"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: every hook against the original on the same random state */
 static u32 g_gb_seed, g_gb_fold, g_gb_ev[8], g_gb_vt[24];
 static u8 g_gb_g[0x1a0], g_gb_f[0xa0], g_gb_pool[8][0x100], g_gb_fonts[0x20], g_gb_parent[4];
@@ -411,7 +412,7 @@ static int t_gumpbrief(void) {
     for (int s = 0; s < 2; s++) {
       g_gb_seed = seed; g_gb_fold = 0; g_gb_na = 0;
       for (int i = 0; i < 0x1a0; i += 4) *(u32 *)(g_gb_g + i) = gb_rand() & 1 ? (u32)gb_r(-1, 9) : gb_word();
-      *(u32 **)g_gb_g = g_gb_vt;
+      *(u32 *P32 *)g_gb_g = g_gb_vt;
       for (int k = 0; k < 8; k++) for (int i = 0; i < 0x100; i += 4) *(u32 *)(g_gb_pool[k] + i) = gb_word();
       for (int o = 0xc4; o <= 0xe0; o += 4) P(g_gb_g, o) = g_gb_pool[(o - 0xc4) / 4];
       for (int o = 0xc4; o <= 0xdc; o += 0xc) if (gb_rand() % 4 == 0) P(g_gb_g, o) = 0;
@@ -458,3 +459,6 @@ static int t_gumpbrief(void) {
   return bad;
 }
 const Test gumpbrief_tests[] = {{"briefing gump", t_gumpbrief}, {0}};
+#else
+const Test gumpbrief_tests[] = {{0}};
+#endif

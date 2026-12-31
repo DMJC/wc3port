@@ -10,7 +10,7 @@
 #include "trace.h"
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
-#define P(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define P(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*((u8 *)(p) + (o)))
 
 #define g_ExtObjOrient ((s32 *)0x004a9bb0)
@@ -24,7 +24,7 @@
 
 static u8 supr_contains(u8 *f, int lim_at, int sub_at, s32 x, s32 y, s32 z) {
   s32 lim = I32(P(f, 4), lim_at);
-  if (lim >= 0) return ((s32(__fastcall *)(u8 *))(*(void ***)f)[2])(f) <= lim;
+  if (lim >= 0) return ((s32(__fastcall *)(u8 *))(*(void *P32 *P32 *)f)[2])(f) <= lim;
   u8 hit = 0;
   s32 sph[4] = {0x100, 0, 0, 0};   /* radius, then the centre */
   u8 *ext = op_new(0x24);
@@ -34,14 +34,14 @@ static u8 supr_contains(u8 *f, int lim_at, int sub_at, s32 x, s32 y, s32 z) {
     ExtentSphere_Init(ext, &sph[0], &sph[1], (const char *)0x004a09c0);   /* "BIGSPHER" */
   }
   u8 *sub = P(f, sub_at);
-  u8 *node = *(u8 **)P(P(sub, 4), 0xb0);
+  u8 *node = *(u8 *P32 *)P(P(sub, 4), 0xb0);
   Matrix3_Copy(g_ExtObjOrient, (s32 *)(P(sub, 8) + 0x34));
   Matrix3_Copy(g_ExtViewOrient, (s32 *)0x004b3568);
   u8 *obj = P(P(f, sub_at), 8);
   s32 rel[3] = {x - I32(obj, 0x28), y - I32(obj, 0x2c), z - I32(obj, 0x30)};
   g_ExtFlag = 0;
   for (int i = 0; i < 3; i++) g_ExtRelPos[i] = rel[i];
-  for (; node && !hit; node = P(node, 4)) hit = ((u8(__thiscall *)(u8 *, u8 *))(*(void ***)node)[1])(node, ext);
+  for (; node && !hit; node = P(node, 4)) hit = ((u8(__thiscall *)(u8 *, u8 *))(*(void *P32 *P32 *)node)[1])(node, ext);
   op_delete(ext);
   return hit && P(f, sub_at);
 }
@@ -55,6 +55,7 @@ const Hook facehit_hooks[] = {
   {0x0043fde0, (void *)SuprQuad_ContainsPoint, "SuprQuad_ContainsPoint"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test */
 static u32 g_fh_seed, g_fh_fold;
 static u8 g_fh_face[0x40], g_fh_type[0x48], g_fh_sub[0x10], g_fh_subtype[0xb8], g_fh_obj[0x60], g_fh_ext[0x30], g_fh_nodes[4][8];
@@ -100,14 +101,14 @@ static int t_facehit(void) {
       for (u32 i = 0; i < sizeof g_fh_type; i += 4) *(u32 *)(g_fh_type + i) = fh_word();
       for (u32 i = 0; i < sizeof g_fh_obj; i += 4) *(u32 *)(g_fh_obj + i) = fh_rand() & 1 ? (u32)fh_r(-0x10000, 0x10000) : fh_word();
       for (u32 i = 0; i < sizeof g_fh_ext; i += 4) *(u32 *)(g_fh_ext + i) = fh_word();
-      *(u32 **)g_fh_face = g_fh_vt;
+      *(u32 *P32 *)g_fh_face = g_fh_vt;
       P(g_fh_face, 4) = g_fh_type;
       I32(g_fh_type, quad ? 0x40 : 0x3c) = fh_rand() % 3 ? -1 - fh_r(0, 5) : fh_r(0, 9);
       P(g_fh_face, quad ? 0x1c : 0x18) = g_fh_sub;
       P(g_fh_sub, 4) = g_fh_subtype; P(g_fh_sub, 8) = g_fh_obj;
       int n = fh_r(0, 4);
       g_fh_head = n ? g_fh_nodes[0] : 0;
-      for (int k = 0; k < 4; k++) { *(u32 **)g_fh_nodes[k] = g_fh_nvt; P(g_fh_nodes[k], 4) = k + 1 < n ? g_fh_nodes[k + 1] : 0; }
+      for (int k = 0; k < 4; k++) { *(u32 *P32 *)g_fh_nodes[k] = g_fh_nvt; P(g_fh_nodes[k], 4) = k + 1 < n ? g_fh_nodes[k + 1] : 0; }
       P(g_fh_subtype, 0xb0) = (u8 *)&g_fh_head;
       GLOBAL(0x004a9c10, u32) = fh_word(); GLOBAL(0x004a9c14, u32) = fh_word(); GLOBAL(0x004a9c18, u32) = fh_word();
       GLOBAL(0x004a099c, u8) = (u8)fh_rand();
@@ -130,3 +131,6 @@ static int t_facehit(void) {
   return bad;
 }
 const Test facehit_tests[] = {{"supr face point test", t_facehit}, {0}};
+#else
+const Test facehit_tests[] = {{0}};
+#endif

@@ -14,8 +14,8 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(p) (*(void ***)(p))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(p) (*(void *P32 *P32 *)(p))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
 #define crt_rand ORIG(0x00491050, s32(__cdecl *)(void))
 #define FM ORIG(0x0046eacf, s32(__cdecl *)(s32, s32))
@@ -27,7 +27,7 @@
 #define Input_SteerToward ORIG(0x004104b0, void(__thiscall *)(u8 *, s32, s32, s32, s32))
 #define Maneuver_dtor_ ORIG(0x0043b2e0, void(__fastcall *)(u8 *))
 #define g_FrameTime GLOBAL(0x004ab280, s32)
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
 #define g_AiRange GLOBAL(0x004b18c0, s32)
 #define VT_MANEUVER 0x0049c9b0
 #define KIND_FIGHTER 0xbeef0002u
@@ -275,7 +275,7 @@ u32 __thiscall ManeuverJink_Score(u8 *m, u8 *o) {                               
   if (iabs(g_AiGeomC) <= 0x82) return 6;
   return g_AiGeom0 > 0x28 ? 0 : 10;
 }
-#define g_Mission GLOBAL(0x004a41ac, u8 *)
+#define g_Mission GLOBAL(0x004a41ac, u8 *P32)
 #define Mission_GetWingmanSlot ORIG(0x0044f1b0, u8(__thiscall *)(u8 *, u8 *))
 #define Mission_CarrierPos ORIG(0x00450e30, s32 *(__thiscall *)(u8 *, s32 *))
 #define Vec3_Length ORIG(0x0046d4c0, s32 *(__thiscall *)(const s32 *, s32 *))
@@ -793,6 +793,7 @@ const Hook maneuver_hooks[] = {
   {0x004635f0, (void *)Maneuver_DeletingDtor, "ManeuverDepart_DeletingDtor"}, {0x00463610, (void *)Maneuver_DeletingDtor, "ManeuverCloak_DeletingDtor"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test: against the original with recorded callees; the vector,
    matrix and fixed-point math runs for real */
 #define Matrix3_Rotate ORIG(0x0046e750, void(__thiscall *)(u8 *, const s32 *, const s32 *, const s32 *))
@@ -820,7 +821,7 @@ static u8 *__cdecl mr_new(u32 n) {
 }
 static void __cdecl mr_delete(void *p) { mlog(0x801); mlog(moff(p)); }
 static s32 __cdecl mr_rand(void) { mlog(0x802); return (s32)(mnext() & 0x7fff); }
-static void __thiscall mr_refset(u8 *r, u8 *o) { mlog(0x807); mlog(moff(r)); mlog(moff(o)); *(u8 **)r = o; }
+static void __thiscall mr_refset(u8 *r, u8 *o) { mlog(0x807); mlog(moff(r)); mlog(moff(o)); *(u8 *P32 *)r = o; }
 static void __fastcall mr_refdtor(u8 *r) { mlog(0x808); mlog(moff(r)); }
 static void __thiscall mr_steer(u8 *in, s32 x, s32 y, s32 z, s32 f) { mlog(0x809); mlog(moff(in)); mlog((u32)x); mlog((u32)y); mlog((u32)z); mlog((u32)f); }
 static u8 *__fastcall mr_getinput(u8 *o) { mlog(0x80a); mlog(moff(o)); MSide *S = &g_ms[g_msd]; return o == S->ship ? S->inp : S->tinp; }
@@ -866,7 +867,7 @@ static void m_build(MSide *S, int op) {
   I32(c, 0x6e4) = mrnd(0, 0x400);
   PTR(c, 0x7ac) = mrnd(0, 3) ? S->tgt : 0;
   I32(S->inp, 8) = mrnd(0, 0xa0); I32(S->tinp, 8) = mrnd(0, 0xa0);
-  *(void ***)m = g_vt_man;
+  *(void *P32 *P32 *)m = g_vt_man;
   int ts = mrnd(0, 4);
   PTR(m, 4) = ts == 0 ? 0 : ts == 1 ? S->ship : S->tgt;
   I32(m, 8) = mrnd(0, 3) ? mrnd(-0x40, 0x2000) : mrnd(-0x100000, 0x100000);
@@ -968,8 +969,8 @@ static int t_maneuver(void) {
       g_msd = s; g_mln[s] = 0; g_mheap[s] = 0; g_mpos[s] = 0;
       for (u32 j = 0; j < 0x30; j++) *(u8 *)(g_mreg[0].at + j) = gval[j];
       GLOBAL(0x004ab280, s32) = ft;
-      GLOBAL(0x004ab3c0, u8 *) = psel ? S->tgt : S->ship;
-      GLOBAL(0x004a41ac, u8 *) = S->mission;
+      GLOBAL(0x004ab3c0, u8 *P32) = psel ? S->tgt : S->ship;
+      GLOBAL(0x004a41ac, u8 *P32) = S->mission;
       r[s] = m_op(op, s, S, a);
       for (u32 j = 0; j < 0x30; j++) gres[s][j] = *(u8 *)(g_mreg[0].at + j);
       for (int i = 0; i < NMPTR; i++) pres[s][i] = moff((void *)GLOBAL(g_mptr[i], u32));
@@ -1007,3 +1008,6 @@ static int t_maneuver(void) {
   return bad;
 }
 const Test maneuver_tests[] = {{"maneuvers", t_maneuver}, {0}};
+#else
+const Test maneuver_tests[] = {{0}};
+#endif

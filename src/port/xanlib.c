@@ -9,7 +9,7 @@
 
 #define TreeFile_ctor_orig ORIG(0x00484910, TreeFile *(__fastcall *)(TreeFile *))
 #define MemBlock_dtor_orig ORIG(0x00484780, void(__fastcall *)(MemBlock *))
-#define g_TreeFiles ((TreeFile **)0x004b2518)
+#define g_TreeFiles ((TreeFile *P32 *)0x004b2518)
 
 /* ---- 0x594a decoder (90006100-900067c0)
    A block is one 16-bit start sample per channel, then one byte per
@@ -20,7 +20,7 @@
    stereo-to-mono ones keep 32-bit sums; the rest wrap at 16 bits. The
    loop always runs at least once. */
 typedef s32(__cdecl *PcmFn)(u8 *dst, const u8 *src, s32 n);
-typedef struct PcmDecoder { s32 size; s32 unk; PcmFn fn; } PcmDecoder;   /* size = 0xc */
+typedef struct PcmDecoder { s32 size; s32 unk; PcmFn P32 fn; } PcmDecoder;   /* size = 0xc */
 static s32 g_PcmError;                                                    /* 90009030 */
 
 static inline s32 pcm_delta(u8 b, u8 *sh) {
@@ -148,7 +148,7 @@ BOOL __cdecl DestroyPCMDecoder(PcmDecoder *d) {                    /* 90006790 *
   return pcm_valid(d) ? VirtualFree(d, 0, 0x8000) : 0;
 }
 s32 __cdecl DecompressPCMData(PcmDecoder *d, const u8 *src, s32 n, u8 *dst) {   /* 900067c0 */
-  return pcm_valid(d) ? d->fn(dst, src, n) : 0;
+  return pcm_valid(d) ? NAT(d->fn)(dst, src, n) : 0;
 }
 
 
@@ -168,10 +168,10 @@ SIZE_CHECK(WaveStream, 0xb0);
 
 typedef void(__thiscall *ShVoidFn)(StreamHandler *);
 typedef s32(__thiscall *ShIntFn)(StreamHandler *, s32);
-typedef s32(__thiscall *ShFrameFn)(StreamHandler *, void **);
-#define VCALL(o, slot, type) ((type)((void **)(o)->vtable)[slot])
+typedef s32(__thiscall *ShFrameFn)(StreamHandler *, void *P32 *);
+#define VCALL(o, slot, type) ((type)((void *P32 *)(o)->vtable)[slot])
 
-static s32 xl_open(const char *name, s32 mode, HANDLE *out, DWORD attrs) {        /* 90005300 */
+static s32 xl_open(const char *name, s32 mode, HANDLE P32 *out, DWORD attrs) {        /* 90005300 */
   DWORD acc, share, disp = 3;
   if (mode == 0) { acc = 0xc0000000; share = 0; disp = 2; }
   else if (mode == 2) { acc = 0x40000000; share = 0; }
@@ -198,7 +198,7 @@ void __thiscall SH_reset(StreamHandler *s) {                                    
   s->read_cb = 0; s->seek_cb = 0;
 }
 
-extern const void *const g_ShVtbl[14], *const g_WsVtbl[14];
+VTBL32_EXTERN(g_ShVtbl, 14); VTBL32_EXTERN(g_WsVtbl, 14);
 
 StreamHandler *__thiscall SH_ctor(StreamHandler *s) {                              /* 90003f50 */
   s->vtable = (const StreamHandlerVtbl *)g_ShVtbl;
@@ -238,7 +238,7 @@ s32 __thiscall SH_initCallbacks(StreamHandler *s, XlReadFn rd, u32 rctx, XlSeekF
 }
 s32 __thiscall SH_setLanguage(StreamHandler *s, s32 l) { s->language = l; return 1; }   /* 90004090 */
 s32 __thiscall SH_seek(StreamHandler *s, s32 pos) {                                /* 900040b0 */
-  if (!s->file) s->pos = s->seek_cb(s->seek_ctx, s->file_base + pos);
+  if (!s->file) s->pos = NAT(s->seek_cb)(s->seek_ctx, s->file_base + pos);
   else {
     DWORD r = SetFilePointer(s->file, s->file_base + pos, 0, 0);
     if (r != 0xffffffff) s->pos = r - s->file_base;
@@ -247,7 +247,7 @@ s32 __thiscall SH_seek(StreamHandler *s, s32 pos) {                             
 }
 s32 __thiscall SH_read(StreamHandler *s, void *buf, u32 n) {                       /* 90004120 */
   DWORD got = 0;
-  if (!s->file) got = s->read_cb(s->read_ctx, buf, n);
+  if (!s->file) got = NAT(s->read_cb)(s->read_ctx, buf, n);
   else { DWORD g; if (ReadFile(s->file, buf, n, &g, 0)) got = g; }
   s->pos += got;
   return got;
@@ -383,7 +383,7 @@ static s32 __thiscall WS_initHandle(WaveStream *w, u32 h, s32 base, s32 flags) {
 static s32 __thiscall WS_initCallbacks(WaveStream *w, XlReadFn rd, u32 rc, XlSeekFn sk, u32 sc, s32 flags) {   /* 900046b0 */
   return SH_initCallbacks(&w->base, rd, rc, sk, sc, flags) ? ws_parse(w, flags) : 0;
 }
-static s32 __thiscall WS_zero2(WaveStream *w, u32 a, void **b) { return 0; }      /* 900048d0 / 900048e0 */
+static s32 __thiscall WS_zero2(WaveStream *w, u32 a, void *P32 *b) { return 0; }      /* 900048d0 / 900048e0 */
 static s32 __thiscall WS_seekFrame(WaveStream *w, s32 f) {                         /* 900048f0 */
   StreamHandler *s = &w->base;
   if ((u32)f >= s->frame_limit) return 0;
@@ -394,8 +394,8 @@ static s32 __thiscall WS_seekFrame(WaveStream *w, s32 f) {                      
   s->frame = f;
   return 1;
 }
-static s32 __thiscall WS_zero1(WaveStream *w, void **out) { return 0; }           /* 90004970 / 900049d0 */
-static s32 __thiscall WS_readNextAudioFrame(WaveStream *w, void **out) {          /* 90004980 */
+static s32 __thiscall WS_zero1(WaveStream *w, void *P32 *out) { return 0; }           /* 90004970 / 900049d0 */
+static s32 __thiscall WS_readNextAudioFrame(WaveStream *w, void *P32 *out) {          /* 90004980 */
   StreamHandler *s = &w->base;
   if (!(s->flags & 4) || s->frame >= s->frame_limit) return 0;
   void *p = SH_buffered_read(s, w->frame_bytes);
@@ -413,10 +413,10 @@ static s32 __thiscall WS_getStartFrame(WaveStream *w, s32 b, s32 *out) {        
 /* abstract slots of the base vtable: a bare ret, as in XANLIB (90002fb8) */
 __attribute__((naked)) static void sh_pure(void) { __asm__("ret"); }
 
-const void *const g_ShVtbl[14] = {                                                 /* 90008038 */
+VTBL32(g_ShVtbl, 14) = {                                                 /* 90008038 */
   SH_deleting_dtor, SH_reset, SH_initCallbacks, SH_initHandle, SH_initFile, SH_setLanguage,
   sh_pure, sh_pure, sh_pure, sh_pure, sh_pure, sh_pure, sh_pure, 0};
-const void *const g_WsVtbl[14] = {                                                 /* 90008070 */
+VTBL32(g_WsVtbl, 14) = {                                                 /* 90008070 */
   WS_deleting_dtor, WS_reset, WS_initCallbacks, WS_initHandle, WS_initFile, SH_setLanguage,
   WS_zero2, WS_zero2, WS_seekFrame, WS_zero1, WS_readNextAudioFrame, WS_zero1, WS_getStartFrame, 0};
 
@@ -427,18 +427,18 @@ const void *const g_WsVtbl[14] = {                                              
    play cursor just left until the stream ends. The subclass hook in slot 0
    runs before each fill (0 stops playback). */
 typedef struct WavePlayer {
-  void **vtable;
+  void *P32 *P32 vtable;
   s32 frames_left;           /* 0x04 samples still to play */
-  StreamHandler *stream;     /* 0x08 */
+  StreamHandler *P32 stream;     /* 0x08 */
   WaveFmt fmt;               /* 0x0c output format (from the primary buffer) */
   u16 cb_size, pad1e;        /* 0x1c */
-  PcmDecoder *decoder;       /* 0x20 */
-  void *dsbuffer;            /* 0x24 IDirectSoundBuffer */
+  PcmDecoder *P32 decoder;       /* 0x20 */
+  void *P32 dsbuffer;            /* 0x24 IDirectSoundBuffer */
   u32 half;                  /* 0x28 bytes per half buffer */
-  u8 *ring;                  /* 0x2c */
-  u8 *ring_rd, *ring_wr;     /* 0x30 */
+  u8 *P32 ring;                  /* 0x2c */
+  u8 *P32 ring_rd, *P32 ring_wr;     /* 0x30 */
   u32 ring_size;             /* 0x38 */
-  void *lock;                /* 0x3c CRITICAL_SECTION *, may be 0 */
+  void *P32 lock;                /* 0x3c CRITICAL_SECTION *, may be 0 */
   s32 block;                 /* 0x40 bytes per decoded frame (0 = not known yet) */
   s32 busy;                  /* 0x44 */
   u8 pad48[0x14];
@@ -451,22 +451,22 @@ static u32 *g_wtr;
 typedef s32(__thiscall *WpUpdateFn)(WavePlayer *, u32);
 typedef void(__thiscall *WpResetFn)(WavePlayer *);
 typedef s32(__stdcall *DsbGetFormatFn)(void *, WaveFmt *, u32, u32 *);
-typedef s32(__stdcall *DsCreateFn)(void *, void *, void **, void *);
+typedef s32(__stdcall *DsCreateFn)(void *, void *, void *P32 *, void *);
 typedef s32(__stdcall *DsbReleaseFn)(void *);
 typedef s32(__stdcall *DsbPosFn)(void *, u32 *, u32 *);
-typedef s32(__stdcall *DsbLockFn)(void *, u32, u32, u8 **, u32 *, u8 **, u32 *, u32);
+typedef s32(__stdcall *DsbLockFn)(void *, u32, u32, u8 *P32 *, u32 *, u8 *P32 *, u32 *, u32);
 typedef s32(__stdcall *DsbUnlockFn)(void *, u8 *, u32, u8 *, u32);
 typedef s32(__stdcall *DsbPlayFn)(void *, u32, u32, u32);
 typedef s32(__stdcall *DsbSetPosFn)(void *, u32);
-#define DSB(o, off, type) ((type)((*(void ***)(o))[(off) / 4]))
+#define DSB(o, off, type) ((type)((*(void *P32 *P32 *)(o))[(off) / 4]))
 
 void *__cdecl WP_new(u32 n) { return LocalAlloc(0, n); }                         /* 900067f0 */
 void __cdecl WP_delete(void *p) { LocalFree(p); }                                /* 90006800 */
 static s32 __thiscall WP_update(WavePlayer *w, u32 t) { return 1; }              /* 90006e70 */
-extern const void *const g_WpVtbl[6];
+VTBL32_EXTERN(g_WpVtbl, 6);
 
 WavePlayer *__thiscall WP_ctor(WavePlayer *w) {                                  /* 90006820 */
-  w->vtable = (void **)g_WpVtbl;
+  w->vtable = (void *P32 *)g_WpVtbl;
   mem_set((u8 *)w + 4, 0, 0x5c);
   return w;
 }
@@ -477,7 +477,7 @@ void __thiscall WP_reset(WavePlayer *w) {                                       
   mem_set((u8 *)w + 4, 0, 0x5c);
 }
 void __thiscall WP_dtor(WavePlayer *w) {                                         /* 90006810 */
-  w->vtable = (void **)g_WpVtbl;
+  w->vtable = (void *P32 *)g_WpVtbl;
   WP_reset(w);
 }
 static WavePlayer *__thiscall WP_deleting_dtor(WavePlayer *w, u32 f) {           /* 90006f70 */
@@ -520,7 +520,7 @@ s32 __thiscall WP_init(WavePlayer *w, void *ds, void *primary, StreamHandler *st
   reset(w);
   w->stream = st;
   if (!st || !ds || !primary || !(st->flags & 4)) { reset(w); w->error = 1; return 0; }
-  struct { u32 size, flags, bytes, reserved; WaveFmt *fmt; } desc = {0, 0, 0, 0, 0};
+  struct { u32 size, flags, bytes, reserved; WaveFmt *P32 fmt; } desc = {0, 0, 0, 0, 0};
   DSB(primary, 0x14, DsbGetFormatFn)(primary, &w->fmt, 0x12, 0);
   w->fmt.rate = st->snd_rate;
   if (st->snd_format == 1) {
@@ -555,8 +555,8 @@ static s32 wp_decode(WavePlayer *w, u32 h) {                                    
     s32 n = w->block ? w->block : (s32)(w->ring_size >> 1);
     if (!ring_reserve(w, &dst, n)) return 1;
     StreamHandler *st = w->stream;
-    if (st->flags & 2) VCALL(st, 9, ShFrameFn)(st, (void **)&src);
-    s32 r = VCALL(w->stream, 10, ShFrameFn)(w->stream, (void **)&src);
+    if (st->flags & 2) VCALL(st, 9, ShFrameFn)(st, (void *P32 *)&src);
+    s32 r = VCALL(w->stream, 10, ShFrameFn)(w->stream, (void *P32 *)&src);
     if (!r) {
       if (w->block) silence(w, dst, w->block);
       else w->ring_wr = dst;
@@ -577,7 +577,7 @@ static s32 wp_fill(WavePlayer *w, u32 h) {                                      
   u32 frame0 = st->frame;
   u32 *pframe = &st->frame;
   if (!((WpUpdateFn)w->vtable[0])(w, 0)) return 0;
-  u8 *p1, *p2; u32 n1, n2;
+  u8 *P32 p1, *P32 p2; u32 n1, n2;
   if (DSB(w->dsbuffer, 0x2c, DsbLockFn)(w->dsbuffer, 0, w->half * 2, &p1, &n1, &p2, &n2, 0)) { w->error = 5; return 0; }
   if (w->half < n1) n1 = w->half;
   u32 odd = h & 1;
@@ -638,8 +638,9 @@ s32 __thiscall WP_play(WavePlayer *w, s32 n) {                                  
   return h;
 }
 
-const void *const g_WpVtbl[6] = {WP_update, WP_deleting_dtor, WP_init, WP_reset, WP_play, 0};   /* 90008148 */
+VTBL32(g_WpVtbl, 6) = {WP_update, WP_deleting_dtor, WP_init, WP_reset, WP_play, 0};   /* 90008148 */
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- tests: the same blocks through XANLIB's exports and the port */
 static TreeFile g_tre;
 static FileBase g_wf;
@@ -825,10 +826,10 @@ static int t_wavestream(void) {
 static u32 g_wtrn, g_wover;
 static void wtr(u32 a, u32 b) { if (g_wtrn + 2 > WTR_MAX) { g_wover = 1; return; } g_wtr[g_wtrn++] = a; g_wtr[g_wtrn++] = b; }
 static u32 fnv(const u8 *p, u32 n) { u32 h = 2166136261u; while (n--) h = (h ^ *p++) * 16777619u; return h; }
-typedef struct { void **vt; u32 size, play, step; u8 *mem; WaveFmt out; } FDsb;
+typedef struct { void *P32 *P32 vt; u32 size, play, step; u8 *P32 mem; WaveFmt out; } FDsb;
 static FDsb g_fdsb, g_fprim;
 static void *g_fds_vt[4], *g_fdsb_vt[20];
-static struct { void **vt; } g_fds = {g_fds_vt};
+static struct { void *P32 *P32 vt; } g_fds = {g_fds_vt};
 static s32 __stdcall w_release(FDsb *b) { wtr(0xd5000008, b == &g_fdsb); return 0; }
 static s32 __stdcall w_getpos(FDsb *b, u32 *p, u32 *w) {
   b->play = (b->play + b->step) % b->size;
@@ -863,7 +864,7 @@ static s32 __stdcall w_create(void *ds, u32 *d, void ***out, void *u) {
   wtr(((u16 *)f)[8], 0);
   g_fdsb.size = d[2]; g_fdsb.play = 0;
   mem_set(g_fdsb.mem, 0x33, 0x20000);
-  *out = (void **)&g_fdsb;
+  *out = (void *P32 *)&g_fdsb;
   return 0;
 }
 static s32 g_stop_after, g_updates;
@@ -916,7 +917,7 @@ static void wp_play_once(int side, const char *name, int bits, int ch, s32 n, s3
 }
 
 static int t_waveplayer(void) {
-  static const struct { const char *name; int bits, ch; s32 n, stop; } runs[] = {
+  static const struct { const char *P32 name; int bits, ch; s32 n, stop; } runs[] = {
     {"..\\..\\DATA\\SOUND\\BRIDGE.WAV", 16, 2, 0x7fffffff, 0},
     {"..\\..\\DATA\\SOUND\\LIFT.WAV", 8, 1, 0x7fffffff, 0},
     {"..\\..\\DATA\\MOVIES\\CREDITS.WAV", 16, 2, 150000, 0},
@@ -955,7 +956,7 @@ static int t_waveplayer(void) {
 }
 
 /* ---- the game's XANLIB import slots */
-typedef struct { u32 slot; void *port; const char *export; } XlSlot;
+typedef struct { u32 slot; void *P32 port; const char *P32 export; } XlSlot;
 static const XlSlot k_slots[] = {
   {0x004b54b0, SH_setLanguage, "?setLanguage@__STREAMHANDLER@@UAEHJ@Z"},
   {0x004b54b4, SH_dtor, "??1__STREAMHANDLER@@UAE@XZ"},
@@ -986,7 +987,7 @@ static void xl_side(int port) {
     ready = 1;
   }
   VirtualProtect((void *)0x004b54b0, 0x58, PAGE_READWRITE, &old);
-  for (int i = 0; k_slots[i].slot; i++) *(void **)k_slots[i].slot = port ? k_slots[i].port : orig[i];
+  for (int i = 0; k_slots[i].slot; i++) *(void *P32 *)k_slots[i].slot = port ? k_slots[i].port : orig[i];
   VirtualProtect((void *)0x004b54b0, 0x58, old, &old);
 }
 
@@ -1001,6 +1002,9 @@ const Test xanlib_tests[] = {{"0x594a WAV decoder (music, all 8 variants)", t_pc
   {"WAV stream (XANLIB vs port, callbacks and handle)", t_wavestream},
   {"stream base under the movie streamer (XANLIB vs port)", t_sigbase},
   {"WAVEPLAYER (XANLIB vs port, fake DirectSound)", t_waveplayer}, {0}};
+#else
+const Test xanlib_tests[] = {{0}};
+#endif
 
 const Hook xanlib_hooks[] = {      /* import slots: the installer writes the pointer */
   {0x004b54b0, SH_setLanguage, "XL_setLanguage"}, {0x004b54b4, SH_dtor, "XL_dtor"},

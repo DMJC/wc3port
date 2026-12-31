@@ -20,7 +20,7 @@
 #define SIG_VTABLE ((const StreamHandlerVtbl *)0x0049bcf0)
 
 static u32 bswap(u32 v) { return v >> 24 | (v >> 8 & 0xff00) | (v << 8 & 0xff0000) | v << 24; }
-static void vreset(SigStreamer *s) { s->base.vtable->reset(&s->base); }
+static void vreset(SigStreamer *s) { NAT(s->base.vtable->reset)(&s->base); }
 
 /* 0041e760 (vtable reset) */
 void __fastcall SigStreamer_Reset(SigStreamer *s) {
@@ -161,7 +161,7 @@ s32 __thiscall SigStreamer_InitCallbacks(SigStreamer *s, XlReadFn rd, u32 rctx, 
 }
 
 /* 0041ec30: the idx-th PALT chunk's data. */
-s32 __thiscall SigStreamer_GetPalette(SigStreamer *s, s32 idx, u8 **out) {
+s32 __thiscall SigStreamer_GetPalette(SigStreamer *s, s32 idx, u8 *P32 *out) {
   u8 *found = 0;
   for (s32 o = 0; o < s->header_size;) {
     u32 *c = (u32 *)(s->header + o);
@@ -180,7 +180,7 @@ s32 __thiscall SigStreamer_GetStartFrame(SigStreamer *s, s32 a, s32 b) { (void)s
 /* 0041ecb0: next VGA chunk, taking SHOT chunks on the way. Any other chunk's
    header is consumed and nothing is returned (BRCH also ends the branch);
    a chunk that is not fully buffered yet is left pending. */
-s32 __thiscall SigStreamer_NextVideo(SigStreamer *s, void **out) {
+s32 __thiscall SigStreamer_NextVideo(SigStreamer *s, void *P32 *out) {
   StreamHandler *b = &s->base;
   if (b->frame_limit <= b->frame) return 0;
   for (;;) {
@@ -207,7 +207,7 @@ s32 __thiscall SigStreamer_NextVideo(SigStreamer *s, void **out) {
 /* 0041ed70 / 0041ee10: the next chunk if it is AUDI / TEXT, else it stays
    pending. TEXT holds one length-prefixed string per language; strings of
    length 0-1 give a null pointer. */
-s32 __thiscall SigStreamer_NextAudio(SigStreamer *s, void **out) {
+s32 __thiscall SigStreamer_NextAudio(SigStreamer *s, void *P32 *out) {
   StreamHandler *b = &s->base;
   if (!(b->flags & 4) || b->frame_limit < b->frame) return 0;
   u32 *h = XL_buffered_read(b, 8);
@@ -219,7 +219,7 @@ s32 __thiscall SigStreamer_NextAudio(SigStreamer *s, void **out) {
   return bswap(h[1]);
 }
 
-s32 __thiscall SigStreamer_NextText(SigStreamer *s, void **out) {
+s32 __thiscall SigStreamer_NextText(SigStreamer *s, void *P32 *out) {
   StreamHandler *b = &s->base;
   u32 *h = XL_buffered_read(b, 8);
   if (!h) return 0;
@@ -272,19 +272,20 @@ const Hook sig_hooks[] = {
 /* GetLookup / SeekFrame / GetStartFrame (3-byte bodies) are too short to
    hook and stay original. */
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test: an original and a ported streamer read the same movie
    through Movie_Play's callbacks (File_Read / set pos, 0x41c1c0/0x41c1e0),
    each from its own FileBase. Every call's result, payload bytes and the
    stream state are compared, for every branch and every language. */
 typedef struct {
-  SigStreamer *(__fastcall *ctor)(SigStreamer *);
-  s32(__thiscall *init)(SigStreamer *, XlReadFn, u32, XlSeekFn, u32, s32);
-  s32(__thiscall *pal)(SigStreamer *, s32, u8 **);
-  s32(__thiscall *video)(SigStreamer *, void **);
-  s32(__thiscall *audio)(SigStreamer *, void **);
-  s32(__thiscall *text)(SigStreamer *, void **);
-  s32(__thiscall *seek)(SigStreamer *, u32);
-  SigStreamer *(__thiscall *ddtor)(SigStreamer *, u32);
+  SigStreamer *(__fastcall *P32 ctor)(SigStreamer *);
+  s32(__thiscall *P32 init)(SigStreamer *, XlReadFn, u32, XlSeekFn, u32, s32);
+  s32(__thiscall *P32 pal)(SigStreamer *, s32, u8 *P32 *);
+  s32(__thiscall *P32 video)(SigStreamer *, void *P32 *);
+  s32(__thiscall *P32 audio)(SigStreamer *, void *P32 *);
+  s32(__thiscall *P32 text)(SigStreamer *, void *P32 *);
+  s32(__thiscall *P32 seek)(SigStreamer *, u32);
+  SigStreamer *(__thiscall *P32 ddtor)(SigStreamer *, u32);
 } SigImpl;
 static const SigImpl S_ORIG = {(void *)0x41e7a0, (void *)0x41e8f0, (void *)0x41ec30, (void *)0x41ecb0,
                                (void *)0x41ed70, (void *)0x41ee10, (void *)0x41eef0, (void *)0x41e7d0};
@@ -295,7 +296,7 @@ static const SigImpl S_PORT = {SigStreamer_ctor, SigStreamer_InitCallbacks, SigS
 #define CB_SEEK ((XlSeekFn)0x0041c1e0)
 #define TreeFile_ctor_orig ORIG(0x00484910, TreeFile *(__fastcall *)(TreeFile *))
 #define MemBlock_dtor_orig ORIG(0x00484780, void(__fastcall *)(MemBlock *))
-#define g_TreeFiles ((TreeFile **)0x004b2518)
+#define g_TreeFiles ((TreeFile *P32 *)0x004b2518)
 
 static TreeFile g_tre;
 static FileBase g_f[2];
@@ -432,3 +433,6 @@ int sig_base_test(void (*side)(int)) {
   return bad;
 }
 const Test sig_tests[] = {{"SigStreamer (movies, all branches)", t_sig}, {0}};
+#else
+const Test sig_tests[] = {{0}};
+#endif

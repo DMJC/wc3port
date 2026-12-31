@@ -14,7 +14,7 @@
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U32(p, o) (*(u32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 
 #define crt_sprintf ORIG(0x00490820, s32(__cdecl *)(char *, const char *, ...))
 #define crt_atexit ORIG(0x00490a00, s32(__cdecl *)(void *))
@@ -24,9 +24,9 @@
 #define Font_DrawString ORIG(0x004753e1, void(__cdecl *)(u8 *, s32, s32, u8 *, const char *, void *))
 #define DamageId_Pack ORIG(0x004199f0, void(__cdecl *)(s32, s32, u8 *))
 
-#define g_Screen GLOBAL(0x0049f97c, u8 *)
+#define g_Screen GLOBAL(0x0049f97c, u8 *P32)
 #define g_CommVideoOn GLOBAL(0x004a3358, s32)
-#define g_Mission GLOBAL(0x004a41ac, u8 *)
+#define g_Mission GLOBAL(0x004a41ac, u8 *P32)
 #define g_ColNormal ((void *)0x004aa950)
 #define g_ColWarn ((void *)0x004a9c20)
 #define g_ColDim ((void *)0x004a9d20)
@@ -35,10 +35,10 @@
 #define g_LockTimer GLOBAL(0x004aab08, s32)
 #define g_AutoTimer GLOBAL(0x004aab0c, s32)
 #define g_FrameTime GLOBAL(0x004ab280, s32)
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
 #define g_CommNames ((char *)0x004b15c0)       /* 0x1e each */
 #define g_CommCount GLOBAL(0x004b16f0, s32)
-#define g_CommTitle GLOBAL(0x004b16f8, const char *)
+#define g_CommTitle GLOBAL(0x004b16f8, const char *P32)
 #define g_CommTarget GLOBAL(0x004b1714, s32)
 #define g_DamagePage GLOBAL(0x004b1718, s32)
 #define g_ChanUsed ((s32 *)0x004b1748)
@@ -253,6 +253,7 @@ const Hook cptext_hooks[] = {
   {0, 0, 0}
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: a text item on a fake cockpit; every buffer lives in one
    arena so the fake sprintf / font can follow string arguments. */
 #include "trace.h"
@@ -400,3 +401,6 @@ static int t_cptext(void) {
   return bad;
 }
 const Test cptext_tests[] = {{"cockpit text", t_cptext}, {0}};
+#else
+const Test cptext_tests[] = {{0}};
+#endif

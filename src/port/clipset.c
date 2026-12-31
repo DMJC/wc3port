@@ -11,7 +11,7 @@
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U32(p, o) (*(u32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
 #define FatalErrorF ORIG(0x004702b0, void(__cdecl *)(const char *, ...))
@@ -149,6 +149,7 @@ const Hook clipset_hooks[] = {
   {0x00432b90, (void *)ClipSet_StaticInit3, "ClipSet_StaticInit3"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test: caches with random sets in a side heap, every routine
    against the original, all callees recorded */
 typedef struct {
@@ -322,3 +323,6 @@ static int t_clipset(void) {
   return bad;
 }
 const Test clipset_tests[] = {{"clip sets", t_clipset}, {0}};
+#else
+const Test clipset_tests[] = {{0}};
+#endif

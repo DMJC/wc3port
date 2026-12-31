@@ -15,8 +15,8 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(p) (*(void ***)(p))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(p) (*(void *P32 *P32 *)(p))
 #define SHL(x, n) ((s32)((u32)(x) << (n)))
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
@@ -30,7 +30,7 @@
 #define ObjRef_Set ORIG(0x0048cb40, void(__thiscall *)(u8 *, u8 *))
 #define ObjRef_Clear ORIG(0x0048cb20, void(__fastcall *)(u8 *))
 #define ObjectList_Count ORIG(0x004868a0, s32(__fastcall *)(u8 *))
-#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 **))
+#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 *P32 *))
 #define ObjectList_Add ORIG(0x004867b0, void(__thiscall *)(u8 *, u8 *))
 #define SoundBank_Play3D ORIG(0x00438d20, void(__thiscall *)(u8 *, u32, s32, s32, s32))
 #define Matrix3_Copy ORIG(0x0046e130, void(__thiscall *)(u8 *, const u8 *))
@@ -55,11 +55,11 @@
 #define Mobile_InitType ORIG(0x0045dd40, void(__thiscall *)(u8 *, u8 *))
 #define Mobile_dtor ORIG(0x0045dd60, void(__fastcall *)(u8 *))
 #define SpaceObject_Update ORIG(0x0048c920, u8(__fastcall *)(u8 *))
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
 #define g_FrameTime GLOBAL(0x004ab280, s32)
 #define g_ErrorMsg ((char *)0x004aa2a8)
 #define g_AutoAim GLOBAL(0x004a2ca0, u8)
-#define g_MissileLauncher GLOBAL(0x004b09bc, u8 *)
+#define g_MissileLauncher GLOBAL(0x004b09bc, u8 *P32)
 #define g_Objects ((u8 *)0x004b2540)
 #define g_SoundBank ((u8 *)0x004a9580)
 #define VT_RESOBJ 0x0049b460
@@ -256,7 +256,7 @@ void __fastcall Turret_SelectTarget(u8 *o) {
   s32 bestd = -0x500;
   u8 found = 0;
   for (s32 n = ObjectList_Count(g_Objects); n > 0; n--) {
-    u8 *it = cur, *x;
+    u8 *P32 it = cur, *x;
     if (cur && PTR(cur, 0x10)) x = PTR(cur, 0x10);
     else x = ObjectList_Next(g_Objects, &it);
     cur = x;
@@ -554,7 +554,7 @@ void __fastcall FighterTurret_SelectTarget(u8 *o) {
   u8 *best = 0, *cur = 0;
   s32 bestd = 0x3ffffffb;
   for (s32 n = ObjectList_Count(g_Objects); n > 0; n--) {
-    u8 *it = cur, *x;
+    u8 *P32 it = cur, *x;
     if (cur && PTR(cur, 0x10)) x = PTR(cur, 0x10);
     else x = ObjectList_Next(g_Objects, &it);
     cur = x;
@@ -765,7 +765,7 @@ void __fastcall GroundTurret_SelectTarget(u8 *o) {
   u8 *best = 0, *cur = 0;
   s32 bestd = -0x500;
   for (s32 n = ObjectList_Count(g_Objects); n > 0; n--) {
-    u8 *it = cur, *x;
+    u8 *P32 it = cur, *x;
     if (cur && PTR(cur, 0x10)) x = PTR(cur, 0x10);
     else x = ObjectList_Next(g_Objects, &it);
     cur = x;
@@ -996,6 +996,7 @@ const Hook turret_hooks[] = {
   {0x00423ef0, (void *)GroundTurret_TurnStep, "GroundTurret_TurnStep"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test: every routine against the original; the matrix and
    vector math runs for real, the rest is recorded */
 typedef struct {
@@ -1082,7 +1083,7 @@ static void t_rot(u8 *x) {
   Matrix3_ApplyRoll(x, &a); Matrix3_ApplyPitch(x, &b);
 }
 static void t_obj(u8 *o, const s32 *c, s32 sc) {
-  *(void ***)o = g_tvt;
+  *(void *P32 *P32 *)o = g_tvt;
   for (int k = 0; k < 3; k++) I32(o, 0x28 + 4 * k) = c[k] + trnd(-(1 << sc), 1 << sc);
   t_rot(o + 0x34);
   for (int q = 0x58; q < 0x64; q += 4) I32(o, q) = trnd(-0x800, 0x800);
@@ -1093,16 +1094,16 @@ static void t_build(TSide *S) {
   for (int k = 0; k < 3; k++) c[k] = trnd(-0x100000, 0x100000);
   /* the decoy */
   t_obj(S->d, c, 16);
-  PTR(S->d, 0x20) = trnd(0, 2) ? S->appr : 0; *(void ***)S->appr = g_tvt;
-  PTR(S->d, 0x24) = S->dt; *(void ***)S->dt = g_ttvt;
+  PTR(S->d, 0x20) = trnd(0, 2) ? S->appr : 0; *(void *P32 *P32 *)S->appr = g_tvt;
+  PTR(S->d, 0x24) = S->dt; *(void *P32 *P32 *)S->dt = g_ttvt;
   I32(S->d, 0x7c) = trnd(-0x40, 0x400);
   for (int k = 0; k < 3; k++) I32(S->d, 0x64 + 4 * k) = trnd(-0x2000, 0x2000);
   /* the parent ship, its turret and gun */
   u8 *p = S->par, *o = S->o, *g = S->g;
   t_obj(p, c, 12);
-  PTR(p, 0x74) = S->ship; *(void ***)S->ship = g_tvt; I32(S->ship, 0x70) = trnd(-1, 1);
+  PTR(p, 0x74) = S->ship; *(void *P32 *P32 *)S->ship = g_tvt; I32(S->ship, 0x70) = trnd(-1, 1);
   PTR(p, 0x80) = trnd(0, 2) ? S->obj[rng_next() & 7] : 0; I32(p, 0x70) = trnd(-1, 1);
-  t_obj(o, c, 12); PTR(o, 0x24) = S->tt; *(void ***)S->tt = g_ttvt;
+  t_obj(o, c, 12); PTR(o, 0x24) = S->tt; *(void *P32 *P32 *)S->tt = g_ttvt;
   PTR(o, 0x74) = p; PTR(o, 0x80) = trnd(0, 3) ? S->obj[rng_next() & 7] : 0; PTR(o, 0x94) = g;
   for (int k = 0x84; k <= 0x8c; k += 4) I32(o, k) = trnd(-0x40000, 0x40000);
   if (trnd(0, 1)) I32(o, 0x8c) = trnd(0, 0x40000);
@@ -1110,7 +1111,7 @@ static void t_build(TSide *S) {
   I32(o, 0xa8) = trnd(-4, 0x4000); I32(o, 0xac) = trnd(-2, 40); U8(o, 0xb0) = (u8)!trnd(0, 3);
   for (int k = 0xb8; k <= 0xc0; k += 4) I32(o, k) = trnd(-0x4000, 0x4000);
   I32(o, 0xc4) = trnd(0, 0x100);
-  t_obj(g, c, 12); PTR(g, 0x24) = S->gt; *(void ***)S->gt = g_ttvt; PTR(g, 0x74) = trnd(0, 1) ? o : p;
+  t_obj(g, c, 12); PTR(g, 0x24) = S->gt; *(void *P32 *P32 *)S->gt = g_ttvt; PTR(g, 0x74) = trnd(0, 1) ? o : p;
   I32(g, 0x94) = trnd(-0x4000, 0x4000); I32(g, 0xa8) = trnd(-0x40, 0x40); I32(g, 0xac) = trnd(0, 0x100);
   I32(g, 0xb0) = trnd(-0x100, 0x100); U8(g, 0xb4) = (u8)trnd(0, 1); U8(g, 0xb5) = (u8)trnd(0, 1); U8(g, 0xb6) = (u8)trnd(0, 1);
   for (int i = 0; i < 8; i++) {
@@ -1120,11 +1121,11 @@ static void t_build(TSide *S) {
     I32(x, 0x70) = trnd(-1, 1); U8(x, 0xc5) = (u8)!trnd(0, 5);
     I32(x, 0xf0) = trnd(0, 4) != 0; I32(x, 0xf4) = trnd(0, 2) ? 0x28 : 0x32;
   }
-  for (int i = 0; i < 4; i++) *(void ***)S->sp[i] = g_tvt;
+  for (int i = 0; i < 4; i++) *(void *P32 *P32 *)S->sp[i] = g_tvt;
   /* the fighter turret on the parent */
   u8 *f = S->f;
   U8(p, 0xe8) = (u8)!trnd(0, 2);
-  t_obj(f, c, 12); PTR(f, 0x24) = S->ftt; *(void ***)S->ftt = g_ttvt; PTR(f, 0x74) = p;
+  t_obj(f, c, 12); PTR(f, 0x24) = S->ftt; *(void *P32 *P32 *)S->ftt = g_ttvt; PTR(f, 0x74) = p;
   PTR(f, 0x80) = trnd(0, 4) ? S->obj[rng_next() & 7] : 0;
   for (int k = 0x84; k <= 0x8c; k += 4) I32(f, k) = trnd(-0x40000, 0x40000);
   I32(f, 0xa8) = trnd(-0x5a00, 0x5a00); I32(f, 0xb0) = trnd(-0xb400, 0xb400);
@@ -1136,15 +1137,15 @@ static void t_build(TSide *S) {
   if (!trnd(0, 3)) I32(S->inp, 0xc + 4 * trnd(0, 1)) = 0;
   /* the ground turret, its gun and base */
   u8 *u = S->gu, *gg = S->gg;
-  t_obj(u, c, 12); PTR(u, 0x24) = S->gut; *(void ***)S->gut = g_ttvt; PTR(u, 0x74) = S->ship;
+  t_obj(u, c, 12); PTR(u, 0x24) = S->gut; *(void *P32 *P32 *)S->gut = g_ttvt; PTR(u, 0x74) = S->ship;
   PTR(u, 0x7c) = trnd(0, 3) ? S->obj[rng_next() & 7] : 0;
   for (int k = 0x80; k <= 0x88; k += 4) I32(u, k) = trnd(-0x40000, 0x40000);
   if (trnd(0, 1)) { I32(u, 0x84) = trnd(0, 0x40000); I32(u, 0x88) = trnd(0, 0x40000); }
   PTR(u, 0x8c) = gg; PTR(u, 0x90) = S->gb; I32(u, 0x98) = trnd(0, 0x3000); I32(u, 0x9c) = trnd(-0x40, 0x100); U8(u, 0xa0) = (u8)!trnd(0, 3);
-  t_obj(gg, c, 12); PTR(gg, 0x24) = S->ggt; *(void ***)S->ggt = g_ttvt; PTR(gg, 0x74) = u;
+  t_obj(gg, c, 12); PTR(gg, 0x24) = S->ggt; *(void *P32 *P32 *)S->ggt = g_ttvt; PTR(gg, 0x74) = u;
   I32(gg, 0x94) = trnd(-0x4000, 0x4000); I32(gg, 0xa4) = trnd(-0x40, 0x40); I32(gg, 0xa8) = trnd(0, 0x100); I32(gg, 0xac) = trnd(-0x100, 0x100);
   U8(gg, 0xb0) = (u8)trnd(0, 1); U8(gg, 0xb1) = (u8)trnd(0, 1); U8(gg, 0xb2) = (u8)trnd(0, 1);
-  t_obj(S->gb, c, 12); PTR(S->gb, 0x24) = S->gbt; *(void ***)S->gbt = g_ttvt;
+  t_obj(S->gb, c, 12); PTR(S->gb, 0x24) = S->gbt; *(void *P32 *P32 *)S->gbt = g_ttvt;
   U8(S->gut, 0x5f) = (u8)trnd(0, 1); I32(S->gut, 0x53) = trnd(-0x400, 0x400); I32(S->gut, 0x5b) = trnd(0, 90);
   for (int i = 0; i < 9; i++) { S->gut[0x38 + i] = (u8)('A' + i); S->gut[0x41 + i] = (u8)('a' + i); S->gut[0x4a + i] = (u8)('K' + i); }
   S->gut[0x40] = S->gut[0x49] = S->gut[0x52] = 0;
@@ -1300,7 +1301,7 @@ static int t_turret(void) {
       TSide *S = &g_ts[s];
       g_tsd = s; g_tln[s] = 0; g_theap[s] = 0; g_tpos[s] = 0; g_tspawn[s] = 0;
       GLOBAL(0x004ab280, s32) = ft;
-      GLOBAL(0x004ab3c0, u8 *) = pl == 0 ? PTR(S->o, 0x80) : pl == 1 ? S->obj[0] : 0;
+      GLOBAL(0x004ab3c0, u8 *P32) = pl == 0 ? PTR(S->o, 0x80) : pl == 1 ? S->obj[0] : 0;
       GLOBAL(0x004b09bc, u32) = seed;
       g_AutoAim = (u8)aa;
       r[s] = t_op(op, s, S, a);
@@ -1330,3 +1331,6 @@ static int t_turret(void) {
   return bad;
 }
 const Test turret_tests[] = {{"turrets", t_turret}, {0}};
+#else
+const Test turret_tests[] = {{0}};
+#endif

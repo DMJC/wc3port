@@ -98,7 +98,7 @@ u8 *__thiscall Mobile_DeletingDtor(u8 *o, u32 flags) {
 /* 0040f720: the member at +8 destroyed */
 void __fastcall GameGlobals_DtorMember8(u8 *g) { DTOR(0x004397a0)(g + 8); }
 /* 0040f780 */
-u32 __stdcall Global4a09d8_Set(u32 v, u32 unused) { (void)unused; GLOBAL(0x004a09d8, u32) = v; return v; }
+u32 __stdcall Global4a09d8_Set(THIS_(void *this_unused) u32 v, u32 unused) { (void)unused; GLOBAL(0x004a09d8, u32) = v; return v; }
 /* 0040fc60, 00424fe0 */
 s32 *__thiscall Fixed_FromInt(s32 *f, s32 v) { *f = (s32)((u32)v << 8); return f; }
 s32 *__thiscall Fixed_FromInt_2(s32 *f, s32 v) { *f = (s32)((u32)v << 8); return f; }
@@ -116,7 +116,7 @@ void __cdecl Global4a4040_Clear(void) { GLOBAL(0x004a4040, u32) = 0; }
 /* 004826c0: the screen made the current one */
 u8 *__fastcall ScreenBase_ctor(u8 *s) {
   U32(s, 0) = 0x0049d650;
-  GLOBAL(0x004a7dfc, u8 *) = s;
+  GLOBAL(0x004a7dfc, u8 *P32) = s;
   return s;
 }
 /* 0048cbf0: the base's deleting destructor */
@@ -178,6 +178,7 @@ const Hook statics_hooks[] = {
   {0x0048f150, (void *)TriTex_TypeId, "TriTex_TypeId"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: every hook with its callees stubbed; the guard bytes and the
    globals it writes compared */
 static u32 g_st_seed, g_st_fold;
@@ -238,7 +239,7 @@ static int t_statics(void) {
         case 0x004084f0: r = ((u32(__thiscall *)(u8 *))fn)(g_st_obj); break;
         case 0x00425270: r = ((u32(__thiscall *)(u8 *, u32, u32, u32))fn)(g_st_obj, a0, a1, a2) & 0xff; break;
         case 0x0040f780: r = ((u32(__stdcall *)(u32, u32))fn)(a0, a1); break;
-        case 0x00405da0: ((void(__cdecl *)(u8 ***, u32, u32, u32, u32))fn)(&pp, a1, a2, a1, a3); break;
+        case 0x00405da0: ((void(__cdecl *)(u8 *P32 *P32 *, u32, u32, u32, u32))fn)(&pp, a1, a2, a1, a3); break;
         case 0x00487ab0: case 0x0048f150: r = ((u32(__cdecl *)(void))fn)(); break;
         default: ((void(__cdecl *)(void))fn)(); break;
       }
@@ -259,3 +260,6 @@ static int t_statics(void) {
   return bad;
 }
 const Test statics_tests[] = {{"static destructors and small methods", t_statics}, {0}};
+#else
+const Test statics_tests[] = {{0}};
+#endif

@@ -14,8 +14,8 @@
 #define QUIT B(0x004a7e44)
 #define FOCUS B(0x004a7e48)
 #define STOP B(0x004a7e2c)
-#define HANDLERS GLOBAL(0x004a7e4c, u32 *)   /* {next, fn} */
-#define AT GLOBAL(0x004a7e50, u32 *)
+#define HANDLERS GLOBAL(0x004a7e4c, u32 *P32)   /* {next, fn} */
+#define AT GLOBAL(0x004a7e50, u32 *P32)
 #define MOUSE GLOBAL(0x004a7e54, s32)
 
 typedef u8(__cdecl *Handler)(u32, u32, u32, u32);
@@ -26,14 +26,14 @@ typedef int(__stdcall *Msg1_t)(void *);
 typedef void(__stdcall *PostQuitMessage_t)(int);
 typedef s32(__stdcall *DefWindowProcA_t)(u32, u32, u32, u32);
 typedef int(__stdcall *GetSystemMetrics_t)(int);
-#define PeekMessageA GLOBAL(0x004b5490, PeekMessageA_t)
-#define GetMessageA GLOBAL(0x004b548c, GetMessageA_t)
-#define TranslateAcceleratorA GLOBAL(0x004b5488, TranslateAcceleratorA_t)
-#define TranslateMessage GLOBAL(0x004b5494, Msg1_t)
-#define DispatchMessageA GLOBAL(0x004b5498, Msg1_t)
-#define PostQuitMessage GLOBAL(0x004b547c, PostQuitMessage_t)
-#define DefWindowProcA GLOBAL(0x004b5484, DefWindowProcA_t)
-#define GetSystemMetrics GLOBAL(0x004b5430, GetSystemMetrics_t)
+#define PeekMessageA NAT(GLOBAL(0x004b5490, PeekMessageA_t P32))
+#define GetMessageA NAT(GLOBAL(0x004b548c, GetMessageA_t P32))
+#define TranslateAcceleratorA NAT(GLOBAL(0x004b5488, TranslateAcceleratorA_t P32))
+#define TranslateMessage NAT(GLOBAL(0x004b5494, Msg1_t P32))
+#define DispatchMessageA NAT(GLOBAL(0x004b5498, Msg1_t P32))
+#define PostQuitMessage NAT(GLOBAL(0x004b547c, PostQuitMessage_t P32))
+#define DefWindowProcA NAT(GLOBAL(0x004b5484, DefWindowProcA_t P32))
+#define GetSystemMetrics NAT(GLOBAL(0x004b5430, GetSystemMetrics_t P32))
 
 #define crt_exit ORIG(0x00490ef0, void(__cdecl *)(int))
 #define op_new ORIG(0x00491080, u32 *(__cdecl *)(u32))
@@ -158,6 +158,7 @@ const Hook winproc_hooks[] = {
   {0x004832c0, (void *)Mouse_Detect, "Mouse_Detect"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: every hook against the original on the same random state */
 static u32 g_wp_seed, g_wp_fold, g_wp_nodes[8][2], g_wp_calls;
 static u32 wp_rand(void) { g_wp_seed = g_wp_seed * 1103515245u + 12345u; return g_wp_seed >> 8; }
@@ -268,3 +269,6 @@ static int t_winproc(void) {
   return bad;
 }
 const Test winproc_tests[] = {{"window messages", t_winproc}, {0}};
+#else
+const Test winproc_tests[] = {{0}};
+#endif

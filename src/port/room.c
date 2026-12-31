@@ -8,7 +8,7 @@
 #include "trace.h"
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
-#define P(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define P(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 
 #define SRC ((const char *)0x004a5904)   /* D:\wc3\src\gameflow\ROOM.CPP */
 #define TAG_PALT 0x544c4150u
@@ -26,10 +26,10 @@
 #define IffFile_ExitForm ORIG(0x00483950, void(__fastcall *)(u8 *))
 #define Pak_SelectEntry ORIG(0x004846c0, s32(__thiscall *)(u8 *, s32))
 #define Pak_ReadEntry ORIG(0x004844f0, s32(__thiscall *)(u8 *, s32, u8 *))
-#define GumpNodeList_ctor ORIG(0x004688a0, u8 **(__fastcall *)(u8 **))
-#define GumpNodeList_Free2 ORIG(0x004688b0, void(__fastcall *)(u8 **))
-#define Gump_Load ORIG(0x004689e0, u8 *(__thiscall *)(u8 **, u8 *, u8 *, u8 *))
-#define GumpNodeList_FindById ORIG(0x004689b0, u8 *(__thiscall *)(u8 **, s32))
+#define GumpNodeList_ctor ORIG(0x004688a0, u8 **(__fastcall *)(u8 *P32 *))
+#define GumpNodeList_Free2 ORIG(0x004688b0, void(__fastcall *)(u8 *P32 *))
+#define Gump_Load ORIG(0x004689e0, u8 *(__thiscall *)(u8 *P32 *, u8 *, u8 *, u8 *))
+#define GumpNodeList_FindById ORIG(0x004689b0, u8 *(__thiscall *)(u8 *P32 *, s32))
 #define Room_Free ORIG(0x0046c410, void(__fastcall *)(u8 *))
 #define Mem_Free ORIG(0x00480c92, void(__cdecl *)(void *))
 
@@ -37,13 +37,13 @@ static void iff_skip(u8 *f) { I32(f, 0x60) = ((I32(f, 0x90) + 1) & ~1) + I32(f, 
 
 /* 0046c3e0 */
 u8 *__fastcall Room_ctor(u8 *r) {
-  GumpNodeList_ctor((u8 **)r);
+  GumpNodeList_ctor((u8 *P32 *)r);
   return r;
 }
 /* 0046c3f0 */
 void __fastcall Room_dtor(u8 *r) {
   Room_Free(r);
-  GumpNodeList_Free2((u8 **)r);
+  GumpNodeList_Free2((u8 *P32 *)r);
 }
 /* 0046c420: the palette, the background and the actors. After the fatal
    errors for a missing _ID_ chunk or BKGD form the original goes on with
@@ -52,7 +52,7 @@ void __fastcall Room_dtor(u8 *r) {
 u32 g_RoomStackWord;
 void __fastcall Room_LoadBody(u8 *r, u32 edx, u8 *iff, u8 *pak) {
   (void)edx;
-  if (*(u8 **)r) Room_Free(r);
+  if (*(u8 *P32 *)r) Room_Free(r);
   s32 id;
   if (pak) {
     if (!FindForm(iff, TAG_PALT, 0)) {
@@ -90,7 +90,7 @@ void __fastcall Room_LoadBody(u8 *r, u32 edx, u8 *iff, u8 *pak) {
   }
   u8 *base;
   if (FindForm(iff, TAG_BKGD, 0)) {
-    base = Gump_Load((u8 **)r, iff, pak, 0);
+    base = Gump_Load((u8 *P32 *)r, iff, pak, 0);
     if (!base) {
       File_Close(iff);
       File_Close(pak);
@@ -104,23 +104,27 @@ void __fastcall Room_LoadBody(u8 *r, u32 edx, u8 *iff, u8 *pak) {
     base = (u8 *)g_RoomStackWord;
   }
   if (FindForm(iff, TAG_ACTR, 0)) {
-    while (Gump_Load((u8 **)r, iff, pak, base)) GumpNodeList_FindById((u8 **)r, 0x12);
+    while (Gump_Load((u8 *P32 *)r, iff, pak, base)) GumpNodeList_FindById((u8 *P32 *)r, 0x12);
     IffFile_ExitForm(iff);
   }
 }
+#if defined(__x86_64__)   /* (the stack word is read only on the error paths) */
+void __thiscall ScenePalette_Load(u8 *r, u8 *iff, u8 *pak) { g_RoomStackWord = 0; Room_LoadBody(r, 0, iff, pak); }
+#else
 __attribute__((naked)) void __thiscall ScenePalette_Load(u8 *r, u8 *iff, u8 *pak) {
   __asm__ volatile("movl -4(%esp), %eax\n\tmovl %eax, " SYM(g_RoomStackWord) "\n\tjmp " FASTSYM(Room_LoadBody, 16));
 }
+#endif
 /* 0046c660: the extras, under the first gump */
 void __thiscall Room_LoadExtras(u8 *r, u8 *iff, u8 *pak) {
-  if (!*(u8 **)r) {
+  if (!*(u8 *P32 *)r) {
     File_Close(iff);
     File_Close(pak);
     FatalError((const char *)0x004a5924, SRC, 0xc4);
   }
-  u8 *base = P(*(u8 **)r, 8);
+  u8 *base = P(*(u8 *P32 *)r, 8);
   if (!FindForm(iff, TAG_XTRA, 0)) return;
-  while (Gump_Load((u8 **)r, iff, pak, base)) {}
+  while (Gump_Load((u8 *P32 *)r, iff, pak, base)) {}
   IffFile_ExitForm(iff);
 }
 /* 0046c7c0 */
@@ -139,6 +143,7 @@ const Hook room_hooks[] = {
   {0x0046c8f0, (void *)FlagSet_ByteCount, "FlagSet_ByteCount"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test */
 static u32 g_rm_seed, g_rm_fold, g_rm_nload, g_rm_maxload;
 static u8 g_rm_room[0x310], g_rm_iff[0xa4], g_rm_pak[0xa4], g_rm_gump[0x20];
@@ -194,7 +199,7 @@ static int t_room(void) {
       for (u32 i = 0; i < sizeof g_rm_room; i += 4) *(u32 *)(g_rm_room + i) = rm_word();
       for (u32 i = 0; i < sizeof g_rm_iff; i += 4) *(u32 *)(g_rm_iff + i) = rm_word();
       for (u32 i = 0; i < sizeof g_rm_pak; i += 4) *(u32 *)(g_rm_pak + i) = rm_word();
-      *(u8 **)g_rm_room = rm_rand() % 3 ? g_rm_gump : 0;
+      *(u8 *P32 *)g_rm_room = rm_rand() % 3 ? g_rm_gump : 0;
       P(g_rm_gump, 8) = (u8 *)rm_word();
       u8 *pak = rm_rand() % 3 ? g_rm_pak : 0;
       u32 slot = rm_word();
@@ -205,7 +210,7 @@ static int t_room(void) {
         case 0x0046c3e0: r = (u32)((u8 *(__fastcall *)(u8 *))fn)(g_rm_room); break;
         case 0x0046c3f0: case 0x0046c7c0: ((void(__fastcall *)(u8 *))fn)(g_rm_room); break;
         case 0x0046c420: rm_call_slot(fn, g_rm_room, g_rm_iff, pak, slot); break;
-        case 0x0046c660: if (*(u8 **)g_rm_room) ((void(__thiscall *)(u8 *, u8 *, u8 *))fn)(g_rm_room, g_rm_iff, pak); break;
+        case 0x0046c660: if (*(u8 *P32 *)g_rm_room) ((void(__thiscall *)(u8 *, u8 *, u8 *))fn)(g_rm_room, g_rm_iff, pak); break;
         case 0x0046c8f0: r = (u32)((s32(__fastcall *)(u8 *))fn)(g_rm_room); break;
       }
       trace_end();
@@ -218,3 +223,6 @@ static int t_room(void) {
   return bad;
 }
 const Test room_tests[] = {{"room loading", t_room}, {0}};
+#else
+const Test room_tests[] = {{0}};
+#endif

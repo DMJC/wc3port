@@ -15,8 +15,8 @@
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define I16(p, o) (*(s16 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(p) (*(void ***)(p))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(p) (*(void *P32 *P32 *)(p))
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
 #define crt_strncpy ORIG(0x00490b20, char *(__cdecl *)(char *, const char *, u32))
@@ -35,7 +35,7 @@
 #define L_AppendBucket ORIG(0x00486870, void(__thiscall *)(u8 *, u8 *))
 #define L_UnlinkBucket ORIG(0x004867d0, void(__thiscall *)(u8 *, u8 *, u8 *))
 #define L_GetBucket ORIG(0x00486800, u8 *(__thiscall *)(u8 *, const char *))
-#define L_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 **))
+#define L_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 *P32 *))
 #define L_Init ORIG(0x00486760, void(__fastcall *)(u8 *))
 #define L_Clear ORIG(0x00486930, void(__fastcall *)(u8 *))
 #define B_Append ORIG(0x00486b30, u8 *(__thiscall *)(u8 *, u8 *))
@@ -49,7 +49,7 @@
 #define W_Remove ORIG(0x0048caa0, u32(__thiscall *)(u8 *, u8 *))
 #define W_RemoveTarget ORIG(0x0048ca50, u32(__thiscall *)(u8 *, u8 *))
 #define W_ClearAll ORIG(0x0048caf0, void(__fastcall *)(u8 *))
-#define R_Clear ORIG(0x0048cb20, void(__fastcall *)(u8 **))
+#define R_Clear ORIG(0x0048cb20, void(__fastcall *)(u8 *P32 *))
 #define O_ctor ORIG(0x0048c880, u32(__fastcall *)(u8 *))
 #define O_dtor ORIG(0x0048c960, void(__fastcall *)(u8 *))
 
@@ -98,7 +98,7 @@ void __fastcall ObjectBucket_UpdateAll(u8 *b) {
     o = o ? PTR(o, 0x10) : PTR(b, 0x10);
     if (!o) return;
     g_UpdateCount++;
-    void **vt = VT(o);
+    void *P32 *vt = VT(o);
     if (!(u8)((u32(__fastcall *)(u8 *))vt[2])(o) && ((u32(__fastcall *)(u8 *))vt[3])(o)) {
       B_Unlink(b, prev, o);
       ((void(__thiscall *)(u8 *, u32))vt[0])(o, 1);
@@ -156,7 +156,7 @@ u32 __thiscall ObjectList_Add(u8 *l, u8 *o) {
   return (r & ~0xffu) | (r != 0);
 }
 u32 __fastcall ObjectList_Count(u8 *l) {   /* 004868a0 */
-  u8 *c = 0; u32 n = 0;
+  u8 *P32 c = 0; u32 n = 0;
   for (;;) {
     if (c && PTR(c, 0x10)) { n++; c = PTR(c, 0x10); continue; }
     if (!L_Next(l, &c)) return n;
@@ -175,8 +175,11 @@ void __fastcall ObjectList_Clear(u8 *l) {   /* 00486930 (also the dtor, 004867a0
     u8 *n;
     do {
       u8 *b = PTR(l, 0);
-      n = PTR(b, 0xc);
-      if (b) { B_dtor(b); op_delete(b); }
+      /* (the original takes the next bucket before the dtor; but deleting a
+         bucket's objects can unlink and free later buckets (the terrain's
+         TERRnnnn cells, on the exit-time clear): the next one is taken after) */
+      if (b) { B_dtor(b); n = PTR(b, 0xc); op_delete(b); }
+      else n = 0;
       PTR(l, 0) = n;
     } while (n);
   }
@@ -191,7 +194,7 @@ u8 __thiscall ObjectList_RemoveObject(u8 *l, u8 *o) {   /* 004869a0 */
   return 0;
 }
 /* 00486a40: the object after *cur across buckets (first one for 0) */
-u8 *__thiscall ObjectList_Next(u8 *l, u8 **cur) {
+u8 *__thiscall ObjectList_Next(u8 *l, u8 *P32 *cur) {
   u8 *c = *cur, *r = c;
   if (c && (r = PTR(c, 0x10)) != 0) { *cur = r; return r; }
   u8 *b = PTR(l, 0);
@@ -207,7 +210,7 @@ u8 *__thiscall ObjectList_FindByName(u8 *l, const char *name) {   /* 004869d0: o
   char key[12];
   crt_strncpy(key, name, 8);
   key[8] = 0;
-  u8 *c = 0;
+  u8 *P32 c = 0;
   for (;;) {
     if (c && PTR(c, 0x10)) c = PTR(c, 0x10);
     else if (!L_Next(l, &c)) return c;
@@ -273,7 +276,7 @@ void __fastcall WatchList_Free(u8 *w) { W_ClearAll(w); Mem_Free(PTR(w, 8)); PTR(
 u8 *__thiscall WatchList_Add(u8 *w, u8 *ref) {   /* 0048ca20 */
   s32 n = I32(w, 0);
   if (I32(w, 4) <= n) return (u8 *)FatalError((const char *)0x004a8034);   /* eax: what FatalError left */
-  ((u8 **)PTR(w, 8))[n] = ref;
+  ((u8 *P32 *)PTR(w, 8))[n] = ref;
   I32(w, 0) = n + 1;
   return ref;
 }
@@ -282,7 +285,7 @@ u32 __thiscall WatchList_RemoveTarget(u8 *w, u8 *obj) {   /* 0048ca50: clears ev
   if (!obj) return 0;
   s32 i = 0;
   while (I32(w, 0) > i) {
-    u8 **a = (u8 **)PTR(w, 8), **ref = (u8 **)a[i];
+    u8 *P32 *a = (u8 *P32 *)PTR(w, 8), *P32 *ref = (u8 *P32 *)a[i];
     if (*ref == obj) {
       removed++;
       *ref = 0;
@@ -293,23 +296,23 @@ u32 __thiscall WatchList_RemoveTarget(u8 *w, u8 *obj) {   /* 0048ca50: clears ev
   return removed;
 }
 u32 __thiscall WatchList_Remove(u8 *w, u8 *ref) {   /* 0048caa0 */
-  u8 **a = (u8 **)PTR(w, 8);
+  u8 *P32 *a = (u8 *P32 *)PTR(w, 8);
   for (s32 i = 0; i < I32(w, 0); i++)
     if (a[i] == ref) {
-      *(u8 **)a[i] = 0;
+      *(u8 *P32 *)a[i] = 0;
       s32 n = --I32(w, 0);
-      a = (u8 **)PTR(w, 8);
+      a = (u8 *P32 *)PTR(w, 8);
       a[i] = a[n];
       return 1;
     }
   return 0;
 }
 void __fastcall WatchList_ClearAll(u8 *w) {   /* 0048caf0 */
-  for (s32 i = 0; I32(w, 0) > i; i++) { u8 **r = ((u8 ***)PTR(w, 8))[i]; if (r) *r = 0; }
+  for (s32 i = 0; I32(w, 0) > i; i++) { u8 *P32 *r = ((u8 *P32 *P32 *)PTR(w, 8))[i]; if (r) *r = 0; }
   I32(w, 0) = 0;
 }
-void __fastcall ObjRef_Clear(u8 **ref) { if (*ref) { W_Remove(g_WatchList, (u8 *)ref); *ref = 0; } }   /* 0048cb20 */
-u8 *__thiscall ObjRef_Set(u8 **ref, u8 *o) {   /* 0048cb40 */
+void __fastcall ObjRef_Clear(u8 *P32 *ref) { if (*ref) { W_Remove(g_WatchList, (u8 *)ref); *ref = 0; } }   /* 0048cb20 */
+u8 *__thiscall ObjRef_Set(u8 *P32 *ref, u8 *o) {   /* 0048cb40 */
   R_Clear(ref);
   *ref = o;
   if (!o) return 0;
@@ -354,6 +357,7 @@ const Hook objcore_hooks[] = {
   {0},
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-tests (early): random lists, buckets, objects and watch lists
    in a per-side arena; one random operation on both; arena (pointers as
    offsets), return value, call log and globals compared. */
@@ -363,7 +367,7 @@ static s32 fr(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1
 #define NR 16
 typedef struct {
   u8 list[2][8]; u8 bkt[NB][0x18]; u8 obj[NO][0x60]; u8 appr[4][0x10];
-  u8 *refs[NR]; u8 *warr[NR + 2]; u8 wl[12]; u8 heap[0x400]; s32 vec[4];
+  u8 *P32 refs[NR]; u8 *P32 warr[NR + 2]; u8 wl[12]; u8 heap[0x400]; s32 vec[4];
 } OSide;
 static OSide g_os[2];
 static int g_oside;
@@ -423,7 +427,7 @@ static void o_build(OSide *s) {
   for (int b = used; b < NB; b++) { PTR(s->bkt[b], 0xc) = 0; PTR(s->bkt[b], 0x10) = PTR(s->bkt[b], 0x14) = 0; }
   for (int i = 0; i < NO; i++) {
     u8 *o = s->obj[i];
-    *(void ***)o = g_ovt2;
+    *(void *P32 *P32 *)o = g_ovt2;
     PTR(o, 0x10) = 0;
     static const char *on[4] = {"astroid1", "arrow", "hellcat", "x"};
     const char *n = on[fr(0, 3)];
@@ -437,7 +441,7 @@ static void o_build(OSide *s) {
       PTR(b, 0x14) = o;
     }
   }
-  for (int i = 0; i < 4; i++) *(void ***)s->appr[i] = g_avt;
+  for (int i = 0; i < 4; i++) *(void *P32 *P32 *)s->appr[i] = g_avt;
   for (int i = 0; i < NR; i++) s->refs[i] = fr(0, 2) ? s->obj[fr(0, NO - 1)] : 0;
   int n = 0;
   for (int i = 0; i < NR; i++) if (s->refs[i] && fr(0, 3)) s->warr[n++] = (u8 *)&s->refs[i];
@@ -483,7 +487,7 @@ static u32 o_call(int op, int s, OSide *S, u32 a0, u32 a1, u32 a2) {
     case 8: return 0xff & O1(0x00486970, u8(__thiscall *)(u8 *, u8 *), ObjectList_RemoveAndDelete, L, Ox);
     case 9: return 0xff & O1(0x004869a0, u8(__thiscall *)(u8 *, u8 *), ObjectList_RemoveObject, L, Ox);
     case 10: return ooff((u8 *)O1(0x004869d0, u8 *(__thiscall *)(u8 *, const char *), ObjectList_FindByName, L, N));
-    case 11: { u8 *c = Ox; u32 r = ooff((u8 *)O1(0x00486a40, u8 *(__thiscall *)(u8 *, u8 **), ObjectList_Next, L, &c)); return r ^ (ooff(c) * 3); }
+    case 11: { u8 *c = Ox; u32 r = ooff((u8 *)O1(0x00486a40, u8 *(__thiscall *)(u8 *, u8 *P32 *), ObjectList_Next, L, &c)); return r ^ (ooff(c) * 3); }
     case 12: return ooff((u8 *)O1(0x00486a90, u8 *(__thiscall *)(u8 *, const char *), ObjectList_FindBucket, L, K));
     case 13: return ooff((u8 *)O1(0x00486ac0, u8 *(__thiscall *)(u8 *, u8 *), ObjectList_FindBucketOf, L, Ox));
     case 14: if (!PTR(L, 0)) return 0;   /* the original faults on a list with no bucket */
@@ -511,8 +515,8 @@ static u32 o_call(int op, int s, OSide *S, u32 a0, u32 a1, u32 a2) {
     case 35: return O1(0x0048ca50, u32(__thiscall *)(u8 *, u8 *), WatchList_RemoveTarget, W, Ox);
     case 36: return O1(0x0048caa0, u32(__thiscall *)(u8 *, u8 *), WatchList_Remove, W, (u8 *)R);
     case 37: V1(0x0048caf0, void(__fastcall *)(u8 *), WatchList_ClearAll, W); return 0;
-    case 38: V1(0x0048cb20, void(__fastcall *)(u8 **), ObjRef_Clear, R); return 0;
-    case 39: return ooff((u8 *)O1(0x0048cb40, u8 *(__thiscall *)(u8 **, u8 *), ObjRef_Set, R, Ox));
+    case 38: V1(0x0048cb20, void(__fastcall *)(u8 *P32 *), ObjRef_Clear, R); return 0;
+    case 39: return ooff((u8 *)O1(0x0048cb40, u8 *(__thiscall *)(u8 *P32 *, u8 *), ObjRef_Set, R, Ox));
     case 40: return O1(0x0048ceb0, u32(__thiscall *)(u8 *, u8 *, u32), TypeRegistry_Add, L, O, a2);
   }
   return 0;
@@ -561,3 +565,6 @@ static int t_olists(void) {
   return bad;
 }
 const Test objcore_tests[] = {{"object lists / refs", t_olists}, {0}};
+#else
+const Test objcore_tests[] = {{0}};
+#endif

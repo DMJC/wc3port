@@ -26,7 +26,7 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define g_Lights ((u8 *)0x004b35c0)
 #define g_SingleLight GLOBAL(0x004b35dc, u8)
 s32 __cdecl FixedDiv(s32 a, s32 b);
@@ -192,7 +192,7 @@ void __fastcall PolyApprInst_ResetFaces(u8 *inst) {
   u8 *faces = PTR(inst, 0x18);
   for (s32 i = 0; i < *(s16 *)(inst + 0x14); i++) {
     u8 *f = faces + list[i];
-    ((void(__fastcall *)(u8 *))(**(void ***)f))(f);
+    ((void(__fastcall *)(u8 *))(**(void *P32 *P32 *)f))(f);
   }
 }
 /* per-class methods: (address) offsets */
@@ -332,7 +332,7 @@ const Hook light_hooks[] = {
 };
 
 /* for the tests: (address, port) of every face method above */
-typedef struct { u32 addr; void (__fastcall *fn)(u8 *); u8 kind; } FaceM;   /* kind 0 reset, 1 lit, 2 gouraud, 3 supr gouraud, 4 flat */
+typedef struct { u32 addr; void (__fastcall *P32 fn)(u8 *); u8 kind; } FaceM;   /* kind 0 reset, 1 lit, 2 gouraud, 3 supr gouraud, 4 flat */
 static const FaceM g_facem[] = {
   {0x42cbf0, L_42cbf0_SuprTriFlatLit_ResetFrame, 0},
   {0x42cdd0, L_42cdd0_SuprTriGouraud_ResetFrame, 0},
@@ -393,6 +393,7 @@ static const FaceM g_facem[] = {
 };
 #define NFACEM (sizeof g_facem / sizeof g_facem[0])
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-tests (early): one world buffer plus the global light set,
    snapshot -> original -> result; snapshot -> port -> compare */
 static s32 fr(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
@@ -563,3 +564,6 @@ static int t_lightlist(void) {
   return bad;
 }
 const Test light_tests[] = {{"face lighting", t_light}, {"light list", t_lightlist}, {0}};
+#else
+const Test light_tests[] = {{0}};
+#endif

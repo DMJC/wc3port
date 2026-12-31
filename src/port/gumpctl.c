@@ -9,19 +9,19 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U16(p, o) (*(u16 *)((u8 *)(p) + (o)))
-#define P(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(g, o) (*(void ***)(g))[(o) / 4]
+#define P(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(g, o) (*(void *P32 *P32 *)(g))[(o) / 4]
 
 #define SRC_GC ((const char *)0x004a19d0)
 #define LANGUAGE GLOBAL(0x004a9720, s32)
 #define SND ((u8 *)0x004a9580)
 #define SND_MUTED GLOBAL(0x0049f280, s32)
 #define SND_VOLUME GLOBAL(0x0049f278, s32)
-#define EVQ GLOBAL(0x004a7b48, u8 *)
-#define CAPTURE GLOBAL(0x004a7b58, u8 *)
+#define EVQ GLOBAL(0x004a7b48, u8 *P32)
+#define CAPTURE GLOBAL(0x004a7b58, u8 *P32)
 #define CAPTURING GLOBAL(0x004a7b60, s32)
 #define FOCUS_ID GLOBAL(0x004ab858, s32)
-#define POINTER GLOBAL(0x004b19a4, u8 *)
+#define POINTER GLOBAL(0x004b19a4, u8 *P32)
 
 #define FatalError ORIG(0x004702b0, void(__cdecl *)(const char *, ...))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
@@ -455,6 +455,7 @@ const Hook gumpctl_hooks[] = {
   {0x00414140, (void *)GumpT007_OnBroadcast, "GumpT007_OnBroadcast"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: every hook against the original on the same random state */
 static u32 g_gc_seed, g_gc_fold, g_gc_ev[8], g_gc_vt[24];
 static u8 g_gc_g[0xd0], g_gc_f[0xa0], g_gc_f2[0xa0], g_gc_ptr[0x20], g_gc_parent[4];
@@ -516,7 +517,7 @@ static int t_gumpctl(void) {
     for (int s = 0; s < 2; s++) {
       g_gc_seed = seed; g_gc_fold = 0;
       for (int i = 0; i < 0xd0; i += 4) *(u32 *)(g_gc_g + i) = gc_rand() & 1 ? (u32)gc_r(-1, 9) : gc_word();
-      *(u32 **)g_gc_g = g_gc_vt;
+      *(u32 *P32 *)g_gc_g = g_gc_vt;
       for (int i = 0x24; i <= 0x30; i += 4) I32(g_gc_g, i) = gc_r(0, 300);
       I32(g_gc_g, 0x8c) = gc_r(0, 12); I32(g_gc_g, 0x74) = gc_r(0, 12); I32(g_gc_g, 0x88) = gc_r(0, 24);
       I32(g_gc_g, 0xb8) = gc_r(0, 6); I32(g_gc_g, 0xbc) = gc_r(0, 10); I32(g_gc_g, 0xc0) = gc_r(0, 12);
@@ -559,3 +560,6 @@ static int t_gumpctl(void) {
   return bad;
 }
 const Test gumpctl_tests[] = {{"gump controls", t_gumpctl}, {0}};
+#else
+const Test gumpctl_tests[] = {{0}};
+#endif

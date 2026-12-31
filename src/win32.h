@@ -1,7 +1,11 @@
 /* Minimal Win32 declarations (no SDK headers: freestanding i686 build). */
 #pragma once
-typedef int BOOL; typedef unsigned long DWORD; typedef void *HANDLE; typedef void *HMODULE;
-typedef long HRESULT; typedef void *FARPROC;
+typedef int BOOL; typedef void *HANDLE; typedef void *HMODULE; typedef void *FARPROC;
+#if defined(__x86_64__)   /* (Windows' sizes: long is 8 bytes on 64-bit Linux) */
+typedef unsigned int DWORD; typedef int HRESULT;
+#else
+typedef unsigned long DWORD; typedef long HRESULT;
+#endif
 #define WINAPI __stdcall
 #ifdef _WIN32
 #define IMP __declspec(dllimport)

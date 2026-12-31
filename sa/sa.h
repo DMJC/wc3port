@@ -45,6 +45,10 @@ extern const SaImport sa_gdi_imports[];            /* gdi.c */
 extern const SaImport sa_mm_imports[];             /* winmm.c */
 extern const SaImport sa_dd_imports[];             /* ddraw.c */
 
+/* loader.c: n bytes of zeroed memory the game can point at (64-bit: below 2 GB) */
+void *sa_low_map(unsigned long n);
+void sa_backtrace(const char *why);
+
 /* paths.c: a game path (backslashes, any case) to a host path */
 int sa_path(const char *in, char *out, int size);
 

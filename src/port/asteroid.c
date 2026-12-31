@@ -23,8 +23,8 @@
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U16(p, o) (*(u16 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(p) (*(void ***)(p))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(p) (*(void *P32 *P32 *)(p))
 
 #define VIEW_NEAR GLOBAL(0x004b3548, s32)
 #define VIEW_W GLOBAL(0x004b354c, s16)
@@ -282,9 +282,9 @@ u32 __fastcall AsteroidField_dtor(u8 *f) {
   I32(f, 0) = 0x0049d0e8;
   if (U8(f, 0xb0)) { U8(f, 0xb0) = 0; Deactivate_(f); }
   for (s32 i = 0; i < I32(f, 0x84); i++) {
-    u8 *ap = ((u8 **)PTR(f, 0x88))[i];
+    u8 *ap = ((u8 *P32 *)PTR(f, 0x88))[i];
     if (ap) ((void(__thiscall *)(u8 *, u32))VT(ap)[0])(ap, 1);
-    ((u8 **)PTR(f, 0x88))[i] = 0;
+    ((u8 *P32 *)PTR(f, 0x88))[i] = 0;
   }
   op_delete(PTR(f, 0x88));
   PTR(f, 0x88) = 0;
@@ -320,11 +320,11 @@ u32 __thiscall AsteroidField_LoadAppearance(u8 *f, s32 idx, const char *name) {
         I32(p, 0xa8) = 0; I32(p, 0xac) = 0;
         ORIG(0x004657b0, void(__thiscall *)(u8 *, u8 *, s32))(p, iff, 0);
       }
-      ((u8 **)PTR(f, 0x88))[idx] = p;
+      ((u8 *P32 *)PTR(f, 0x88))[idx] = p;
       ExitForm(iff);
       ExitForm(iff);
       if (FindForm(iff, 0x544a424f) && FindChunk(iff, 0x45545845))
-        I32(((u8 **)PTR(f, 0x88))[idx], 4) = ReadLong(iff);
+        I32(((u8 *P32 *)PTR(f, 0x88))[idx], 4) = ReadLong(iff);
       return File_Close(iff);
     }
     err = (const char *)0x004a2fd0;
@@ -456,7 +456,7 @@ u32 __fastcall AsteroidField_Generate(u8 *f) {
   for (int c = 0; c < 3; c++)
     for (s32 n = I32(f, 0x28 + c * 4); n; n--, a += 0x94) {
       for (int i = 0; i < 3; i++) I32(a, 0x58 + i * 4) = I32(f, 0x54 + c * 12 + i * 4);
-      u8 *ap = ((u8 **)PTR(f, 0x88))[c];
+      u8 *ap = ((u8 *P32 *)PTR(f, 0x88))[c];
       u8 *in = ((u8 *(__thiscall *)(u8 *, u8 *))VT(ap)[1])(ap, a);
       PTR(a, 0x20) = in;
       if (!in) Fatal((const void *)0x004a4b30);
@@ -491,6 +491,7 @@ const Hook asteroid_hooks[] = {
   {0x00457f40, (void *)AsteroidField_Generate, "AsteroidField_Generate"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- tests ---- */
 static s32 fr(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
 static void bcopy_(void *d, const void *s, u32 n) { for (u32 i = 0; i < n; i++) ((u8 *)d)[i] = ((const u8 *)s)[i]; }
@@ -509,7 +510,7 @@ static int alog_diff(void) {
 
 #define NPOOL 48
 #define NREC 96
-typedef struct { u8 f[0xb4]; u8 rec[NREC * 0x14]; u8 pool[4 + NPOOL * 0x94]; u8 bucket[0x18]; u8 *apprs[3]; } ASide;
+typedef struct { u8 f[0xb4]; u8 rec[NREC * 0x14]; u8 pool[4 + NPOOL * 0x94]; u8 bucket[0x18]; u8 *P32 apprs[3]; } ASide;
 static ASide g_a[2];
 static u32 aoff(const void *p) {
   for (int s = 0; s < 2; s++) { u32 o = (u32)((const u8 *)p - (const u8 *)&g_a[s]); if (o < sizeof(ASide)) return 0x10000000u | o; }
@@ -541,9 +542,9 @@ static void rand_field(ASide *a) {
   PTR(a->f, 0x40) = a->rec;
   PTR(a->f, 0x44) = a->pool + 4;
   PTR(a->f, 0xa8) = a->bucket;
-  for (int i = 0; i < 3; i++) { a->apprs[i] = g_fappr[i]; *(void ***)g_fappr[i] = g_fapvt; }
+  for (int i = 0; i < 3; i++) { a->apprs[i] = g_fappr[i]; *(void *P32 *P32 *)g_fappr[i] = g_fapvt; }
   PTR(a->f, 0x88) = (u8 *)a->apprs;
-  for (s32 i = 0; i < NPOOL; i++) { u8 *s = a->pool + 4 + i * 0x94; *(void ***)s = g_fastvt; I32(s, 0x88) = fr(-1, NREC); I32(s, 0x8c) = fr(0, 1); }
+  for (s32 i = 0; i < NPOOL; i++) { u8 *s = a->pool + 4 + i * 0x94; *(void *P32 *P32 *)s = g_fastvt; I32(s, 0x88) = fr(-1, NREC); I32(s, 0x8c) = fr(0, 1); }
   I32(a->f, 0x7c) = fr(0, 3) ? fr(0, 0x40000) : (s32)rng_next();
   for (int i = 0; i < 3; i++) I32(a->f, 0x8c + i * 4) = fr(0, 3) ? fr(0, 300) : 0;
 }
@@ -682,7 +683,7 @@ static int t_aspin(void) {
     for (int i = 0; i < 3; i++) I32(m[0], 0x7c + i * 4) = fr(0, 255);
     for (int i = 0; i < 3; i++) I32(m[0], 0x58 + i * 4) = fr(-0x100000, 0x100000);
     PTR(m[0], 0x20) = fr(0, 3) ? g_finst : 0;
-    *(void ***)g_finst = g_fapvt;
+    *(void *P32 *P32 *)g_finst = g_fapvt;
     bcopy_(m[1], m[0], 0x94);
     g_FrameDt = fr(0, 0x200);
     g_aln[0] = g_aln[1] = 0;
@@ -732,7 +733,7 @@ static int t_ahit(void) {
     g_spawn_ok = fr(0, 3) != 0;
     g_play_ret = rng_next();
     for (int i = 0; i < 0x100; i++) spawn0[i] = (u8)rng_next();
-    *(void ***)spawn0 = g_spawnvt;
+    *(void *P32 *P32 *)spawn0 = g_spawnvt;
     side_copy(1, 0);
     PTR(g_a[1].pool + 4 + k * 0x94, 0x90) = g_a[1].f;
     u8 spawn_after[0x100];
@@ -855,3 +856,7 @@ static int t_aload(void) {
   return bad;
 }
 const Test asteroid_late_tests[] = {{"asteroid load", t_aload}, {0}};
+#else
+const Test asteroid_tests[] = {{0}};
+const Test asteroid_late_tests[] = {{0}};
+#endif

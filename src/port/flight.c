@@ -6,7 +6,7 @@
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
 #define U16(p, o) (*(u16 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define B(a) GLOBAL(a, u8)
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
@@ -17,7 +17,7 @@
 #define Fixed_FromInt_2 ORIG(0x00424fe0, s32 *(__thiscall *)(s32 *, s32))
 #define Fixed_FromInt ORIG(0x0040fc60, s32 *(__thiscall *)(s32 *, s32))
 #define ObjRef_Set ORIG(0x0048cb40, void(__thiscall *)(u8 *, u8 *))
-#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 **))
+#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 *P32 *))
 #define ObjectList_RemoveAndDelete ORIG(0x00486970, u8(__thiscall *)(u8 *, u8 *))
 #define g_Objects ((u8 *)0x004b2540)
 #define Mobile_InitType ORIG(0x0045dd40, void(__thiscall *)(u8 *, u8 *))
@@ -58,7 +58,7 @@
 #define Mission_Fn44fde0 ORIG(0x0044fde0, void(__thiscall *)(u8 *, u8 *))
 #define NavList_FindAt ORIG(0x0044fd00, u8 *(__thiscall *)(u8 *, const s32 *))
 #define Nav_Fn44fa30 ORIG(0x0044fa30, s32(__thiscall *)(u8 *, s32))
-#define Mission_ListWing ORIG(0x00452bc0, s32(__thiscall *)(u8 *, u8 **))
+#define Mission_ListWing ORIG(0x00452bc0, s32(__thiscall *)(u8 *, u8 *P32 *))
 #define Autopilot_CanEngage ORIG(0x00450ef0, u8(__thiscall *)(u8 *, u8, u8))
 #define HudMessage_Show ORIG(0x00459450, void(__thiscall *)(u8 *, s32, s32))
 #define g_HudMessage ((u8 *)0x004ab128)
@@ -66,10 +66,10 @@
 #define Flight_Takeoff_ ORIG(0x00434120, void(__fastcall *)(u8 *))
 #define Flight_Landing_ ORIG(0x00434290, void(__fastcall *)(u8 *))
 #define Autopilot_Engage_ ORIG(0x00434870, void(__stdcall *)(u8))
-#define Autopilot_ArrangeFormation_ ORIG(0x004345e0, u8(__cdecl *)(u8 **, s32, const s32 *, u8 *, s32, u8))
+#define Autopilot_ArrangeFormation_ ORIG(0x004345e0, u8(__cdecl *)(u8 *P32 *, s32, const s32 *, u8 *, s32, u8))
 #define g_FrameTime GLOBAL(0x004ab280, s32)
-#define g_Player GLOBAL(0x004ab3c0, u8 *)
-#define g_Mission GLOBAL(0x004a41ac, u8 *)
+#define g_Player GLOBAL(0x004ab3c0, u8 *P32)
+#define g_Mission GLOBAL(0x004a41ac, u8 *P32)
 #define g_InCutscene B(0x004a3524)
 #define g_FlightExit GLOBAL(0x004a41c8, s32)
 #define g_Sounds ((u8 *)0x004a9580)
@@ -221,7 +221,7 @@ void __fastcall Flight_LandingSequence(u8 *self) {
   pos[0] -= d0; pos[1] -= d1; pos[2] -= d2;
   cp3((s32 *)(g_Player + 0x28), pos);
   Matrix3_Copy(g_Player + 0x34, s + 0x34);
-  u8 *list[32];
+  u8 *P32 list[32];
   s32 n = Mission_ListWing(g_Mission, list), back = -0x3e800;
   for (s32 i = 1; i < n; i++, back -= 0x3e800) {
     u8 *o = list[i];
@@ -266,7 +266,7 @@ void __cdecl Flight_DoRouteEndOrder(void) {
 }
 /* 004345e0: place the wing in a V behind list[0], spaced by the widest
    ship (at least 200 units); true if a capital ship widened it */
-u8 __cdecl Autopilot_ArrangeFormation(u8 **list, s32 n, const s32 *pos, u8 *m, s32 speed, u8 wide) {
+u8 __cdecl Autopilot_ArrangeFormation(u8 *P32 *list, s32 n, const s32 *pos, u8 *m, s32 speed, u8 wide) {
   u8 big = 0;
   s32 r = 0xc800;
   for (s32 i = 0; i < n; i++) {
@@ -314,7 +314,7 @@ u8 __cdecl Autopilot_ArrangeFormation(u8 **list, s32 n, const s32 *pos, u8 *m, s
    the autopilot camera (unless `quiet`), then steps toward the nav point
    until something is in range, and places the wing there */
 void __stdcall Autopilot_Engage(u8 quiet) {
-  u8 *list[32];
+  u8 *P32 list[32];
   s32 minDist = 0x1f400;
   s32 n = Mission_ListWing(g_Mission, list);
   u8 *P = list[0];
@@ -332,7 +332,7 @@ void __stdcall Autopilot_Engage(u8 quiet) {
   B(0x004a2d9c) = 0;
   ObjRef_Set((u8 *)0x004ab3b8, 0);
   if (nav != start) {   /* clear what we leave behind */
-    u8 *it = 0, *prev = 0;
+    u8 *P32 it = 0, *prev = 0;
     for (;;) {
       if (it && PTR(it, 0x10)) it = PTR(it, 0x10);
       else if (!ObjectList_Next(g_Objects, &it)) break;
@@ -435,6 +435,7 @@ const Hook flight_hooks[] = {
   {0x004345e0, (void *)Autopilot_ArrangeFormation, "Autopilot_ArrangeFormation"}, {0x00434870, (void *)Autopilot_Engage, "Autopilot_Engage"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test */
 typedef struct {
   u8 pad[0x10], mission[0x100], obj[8][0x100], type[3][0x40], tin[3][0x20], w[8][0x40], wt[0x20], inp[0x30], carrier[0x100], part[3][0x60], nav[3][0x40];
@@ -593,7 +594,7 @@ static int t_flight(void) {
       LSide *S = &g_ls[s];
       g_lsd = s; g_lln[s] = 0; g_lpos[s] = 0; g_lworld[s] = 0; g_lfind[s] = 0; g_lfa30[s] = 0; g_lnextn[s] = 0;
       for (int i = 0; i < NG - 2; i++) GLOBAL(G[i], u32) = gv[i];
-      GLOBAL(0x004ab3c0, u8 *) = S->obj[0]; GLOBAL(0x004a41ac, u8 *) = S->mission;
+      GLOBAL(0x004ab3c0, u8 *P32) = S->obj[0]; GLOBAL(0x004a41ac, u8 *P32) = S->mission;
       u8 *b = S->obj[a % 8];
       switch (op) {
         case 0: if (s) Buoy_Init(b, S->carrier); else ORIG(0x00433f00, void(__thiscall *)(u8 *, u8 *))(b, S->carrier); r[s] = 0; break;
@@ -659,3 +660,6 @@ static int t_flight(void) {
   return bad;
 }
 const Test flight_tests[] = {{"flightseq", t_flight}, {0}};
+#else
+const Test flight_tests[] = {{0}};
+#endif

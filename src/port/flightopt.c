@@ -14,15 +14,15 @@
 #include "trace.h"
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
-#define P(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define P(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define B(a) GLOBAL(a, u8)
 
-#define SCREEN GLOBAL(0x0049f97c, u8 *)
+#define SCREEN GLOBAL(0x0049f97c, u8 *P32)
 #define LANGUAGE GLOBAL(0x004a9720, s32)
 #define SND ((u8 *)0x004a9580)
 #define KBD_MODE B(0x004b095c)     /* (only ever set to 0) */
 #define DONE B(0x004b0960)
-#define CURRENT GLOBAL(0x004b0958, u8 *)
+#define CURRENT GLOBAL(0x004b0958, u8 *P32)
 #define KEY(sc) B(0x004b2180 + (sc))
 #define SCREENS_DIR ((const char *)0x004aa508)
 
@@ -46,7 +46,7 @@
 #define Mouse_SetPosImpl ORIG(0x00483350, void(__cdecl *)(s32, s32))
 #define Music_UpdateFlightTune ORIG(0x00439520, void(__fastcall *)(u8 *))
 #define Snd_Play ORIG(0x00438f60, s32(__thiscall *)(u8 *, s32, u32, s32, s32))
-#define ObjectList_Next ORIG(0x00486a40, s32(__thiscall *)(u8 *, u8 **))
+#define ObjectList_Next ORIG(0x00486a40, s32(__thiscall *)(u8 *, u8 *P32 *))
 #define Pilot_ApplySkill ORIG(0x004339d0, void(__fastcall *)(u8 *))
 #define Joystick_Calibrate ORIG(0x00407f90, void(__thiscall *)(u8 *, s32))
 #define Palette_ApplyToScreen ORIG(0x00488c60, void(__fastcall *)(u8 *))
@@ -71,7 +71,7 @@
 #define X_FromGlobals ORIG(0x004386e0, void(__fastcall *)(u8 *))
 
 typedef void(__cdecl *Blit5)(u8 *, s32, s32, s32, s32);
-static void vcall(u8 *e, int o) { ((void(__fastcall *)(u8 *))(*(void ***)e)[o / 4])(e); }
+static void vcall(u8 *e, int o) { ((void(__fastcall *)(u8 *))(*(void *P32 *P32 *)e)[o / 4])(e); }
 /* the file object's fields the inline constructor clears */
 static void file_init(u8 *f) { I32(f, 0x78) = 0; I32(f, 0x7c) = 0; I32(f, 0x6c) = 0; f[0x4f] = 0; f[0] = 0; f[0x74] = 0; }
 /* a whole shape file read into memory */
@@ -154,7 +154,7 @@ void __thiscall OptionList_Add(u8 *l, u8 *e) {
 /* 00437760 */
 u8 *__thiscall OptionList_HitTest(u8 *l, s32 x, s32 y) {
   for (u8 *e = P(l, 0); e; e = P(e, 4))
-    if (((u8(__thiscall *)(u8 *, s32, s32))(*(void ***)e)[0])(e, x, y)) return e;
+    if (((u8(__thiscall *)(u8 *, s32, s32))(*(void *P32 *P32 *)e)[0])(e, x, y)) return e;
   return 0;
 }
 /* 004377a0 */
@@ -301,7 +301,7 @@ void __fastcall FlightOptions_Run(u8 *o) {
     }
     X_ListDraw(o + 0x40);
     Shape_Blit(SCREEN, P(o, 0x14), I32(o, 0x2c), I32(o, 0x24), I32(o, 0x28));
-    GLOBAL(0x0049f9bc, Blit5)(SCREEN, 0, 0, I32(o, 0), I32(o, 4));
+    NAT(GLOBAL(0x0049f9bc, Blit5 P32))(SCREEN, 0, 0, I32(o, 0), I32(o, 4));
     if (pending) {
       vcall(P(o, 0x58), 8);
       pending = 0;
@@ -416,7 +416,7 @@ static void scheme(u8 b, u8 g1, u8 g2) {
 /* the boxes 11-25 that are plain flags */
 static const u32 g_fo_flags[15] = {0x0049f71c, 0x004a2700, 0x004a2e00, 0x004a4c40, 0x004a4c44, 0x004a57e4, 0,
                                    0x004a57dc, 0x004a4c48, 0x004a57e0, 0x004a3a94, 0x004a3338, 0x004a3334, 0x004a3a90, 0x004a2dfc};
-static u8 *player_flag(void) { return P(GLOBAL(0x004ab3c0, u8 *), 0x94) + 0x658; }
+static u8 *player_flag(void) { return P(GLOBAL(0x004ab3c0, u8 *P32), 0x94) + 0x658; }
 /* 00438390 */
 void __fastcall FlightOptions_SaveToGlobals(u8 *o) {
   u8 *e[32];
@@ -443,12 +443,12 @@ void __fastcall FlightOptions_SaveToGlobals(u8 *o) {
   for (int k = 0; k < 6; k++)
     if (e[26 + k][0x30]) B(0x004a2ca0) = (u8)k;
   /* the skill of every pilot in flight */
-  u8 *cur = 0;
+  u8 *P32 cur = 0;
   for (;;) {
     if (cur && P(cur, 0x10)) cur = P(cur, 0x10);
     else if (!ObjectList_Next((u8 *)0x004b2540, &cur)) break;
-    if (!((s32(__fastcall *)(u8 *))(*(void ***)cur)[0xc / 4])(cur)) continue;
-    if (((s32(__fastcall *)(u8 *))(*(void ***)cur)[0x1c / 4])(cur) != 0x28) continue;
+    if (!((s32(__fastcall *)(u8 *))(*(void *P32 *P32 *)cur)[0xc / 4])(cur)) continue;
+    if (((s32(__fastcall *)(u8 *))(*(void *P32 *P32 *)cur)[0x1c / 4])(cur) != 0x28) continue;
     if (I32(cur, 0x70) != -1) continue;
     Pilot_ApplySkill(P(cur, 0x94) + 0xc);
   }
@@ -537,6 +537,7 @@ const Hook flightopt_hooks[] = {
   {0x00438940, (void *)FlightOptions_OnCalibrate, "FlightOptions_OnCalibrate"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: every hook against the original on the same random state */
 enum { FO_POOL = 44, FO_OBJS = 4 };
 static u32 g_fo_seed, g_fo_fold, g_fo_vt[8], g_fo_ovt[8], g_fo_left, g_fo_loops, g_fo_next;
@@ -588,7 +589,7 @@ static s32 fo_toglobals(u32 ecx, const u32 *a) { fo_mix(fo_canon(ecx) + 17); if 
 static s32 fo_objnext(u32 ecx, const u32 *a) {
   fo_mix(ecx + 19 + fo_canon(a[0]));
   if (g_fo_next >= FO_OBJS) return 0;
-  *(u8 **)a[0] = g_fo_objs[g_fo_next++];
+  *(u8 *P32 *)a[0] = g_fo_objs[g_fo_next++];
   return 1;
 }
 static const u32 g_fo_b[] = {0x004b095c, 0x004b0960, 0x004a26e0, 0x004a2df0, 0x004a2dec, 0x004a2de8, 0x004a8008, 0x004a800c, 0x004a8010, 0x004a80a4,
@@ -657,7 +658,7 @@ static int t_flightopt(void) {
       for (int k = 0; k < FO_POOL; k++) {
         u8 *e = g_fo_items[k];
         for (int i = 0; i < 0x38; i += 4) *(u32 *)(e + i) = fo_rand() & 1 ? (u32)fo_r(-1, 600) : fo_word();
-        *(u32 **)e = g_fo_vt;
+        *(u32 *P32 *)e = g_fo_vt;
         P(e, 4) = k + 1 < n ? g_fo_items[k + 1] : 0;
         P(e, 8) = k ? g_fo_items[k - 1] : 0;
         P(e, 0xc) = g_fo_o + 0x40;
@@ -676,7 +677,7 @@ static int t_flightopt(void) {
       for (int k = 0; k < FO_OBJS; k++) {
         u8 *ob = g_fo_objs[k];
         for (int i = 0; i < 0xa0; i += 4) *(u32 *)(ob + i) = fo_word();
-        *(u32 **)ob = g_fo_ovt;
+        *(u32 *P32 *)ob = g_fo_ovt;
         P(ob, 0x10) = k + 1 < FO_OBJS && fo_rand() & 1 ? g_fo_objs[k + 1] : 0;
         I32(ob, 0x70) = fo_rand() & 1 ? -1 : fo_r(0, 5);
         P(ob, 0x94) = g_fo_pil[k];
@@ -689,7 +690,7 @@ static int t_flightopt(void) {
       LANGUAGE = fo_rand() % 10 ? fo_r(0, 2) : 3;
       GLOBAL(0x004a9b80, s32) = fo_rand() & 1 ? fo_r(0, 0x30) : fo_r(0, 0x40) * 3;
       GLOBAL(0x0049f9bc, u32) = (u32)g_trace_thunks[T0 + 6];
-      GLOBAL(0x004ab3c0, u8 *) = g_fo_player;
+      GLOBAL(0x004ab3c0, u8 *P32) = g_fo_player;
       SCREEN = g_fo_screen;
       if (KBD_MODE && x != 0x00437890) { KEY(0x1d) = KEY(0x55) = 0; }   /* (that step is an unset local: cleared below) */
       if (fo_rand() & 1) DONE = 0;
@@ -737,3 +738,6 @@ static int t_flightopt(void) {
   return bad;
 }
 const Test flightopt_tests[] = {{"flight options", t_flightopt}, {0}};
+#else
+const Test flightopt_tests[] = {{0}};
+#endif

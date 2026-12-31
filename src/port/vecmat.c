@@ -254,6 +254,7 @@ const Hook vecmat_hooks[] = {
   {0x0046e9e0, (void *)Matrix3_FromForward, "Matrix3_FromForward"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- tests (early: the callees are the originals) */
 static s32 fr(s32 lo, s32 hi) { return lo + (s32)(rng_next() % (u32)(hi - lo + 1)); }
 static s32 comp(void) {   /* a vector component at a random scale, sometimes 0 */
@@ -348,3 +349,6 @@ static int t_mat3(void) {
   return bad;
 }
 const Test vecmat_tests[] = {{"vector helpers", t_vec}, {"matrix rotations", t_mat3}, {0}};
+#else
+const Test vecmat_tests[] = {{0}};
+#endif

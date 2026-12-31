@@ -19,7 +19,7 @@ typedef struct CreditsState {
   Surface text;           /* 0x20 */
   SurfaceClip screen_clip;       /* 0x34 */
   SurfaceClip text_clip;         /* 0x48 */
-  u8 *scratch;              /* 0x5c chunk data (300000 bytes) */
+  u8 *P32 scratch;              /* 0x5c chunk data (300000 bytes) */
   s8 align;                 /* 0x60 -1 left, 1 right, else centred */
   u8 palette[0x300];        /* 0x61 */
   u8 pad361[3];
@@ -33,29 +33,29 @@ SIZE_CHECK(CreditsState, 0x374);
 OFFSET_CHECK(CreditsState, wave_state, 0x368);
 
 typedef struct CreditsWave {         /* XANLIB WAVEPLAYER, vtable 0x49bc70 */
-  void **vtable;
+  void *P32 *P32 vtable;
   s32 frames_left;                   /* 0x04 */
-  StreamHandler *stream;             /* 0x08 */
+  StreamHandler *P32 stream;             /* 0x08 */
   u8 pad0c[0x18];
-  void *dsbuffer;                    /* 0x24 */
+  void *P32 dsbuffer;                    /* 0x24 */
   u8 pad28[0x38];
-  CreditsState *owner;               /* 0x60 */
+  CreditsState *P32 owner;               /* 0x60 */
 } CreditsWave;
 SIZE_CHECK(CreditsWave, 0x64);
 
-#define g_CreditsPlayer GLOBAL(0x004a24d8, CreditsState *)
+#define g_CreditsPlayer GLOBAL(0x004a24d8, CreditsState *P32)
 #define g_MovieSkip GLOBAL(0x004a24c4, u8)
 #define g_MovieJoySkip GLOBAL(0x004a24c8, u8)
-#define g_ScreenClip GLOBAL(0x0049f97c, SurfaceClip *)
-#define g_ScreenBuf GLOBAL(0x0049f980, u8 **)
+#define g_ScreenClip GLOBAL(0x0049f97c, SurfaceClip *P32)
+#define g_ScreenBuf GLOBAL(0x0049f980, u8 *P32 *P32)
 #define g_GameUpdates GLOBAL(0x0049f98c, u8)
 #define g_PerfFrequency GLOBAL(0x004a9768, s64)
 #define g_ScreenPitch GLOBAL(0x004a32ac, s32)
 #define g_KeyDown ((volatile u8 *)0x004b2180)
-#define g_hInstance GLOBAL(0x004a5aa8, HANDLE)
+#define g_hInstance GLOBAL(0x004a5aa8, HANDLE P32)
 typedef void(__cdecl *PresentFn)(SurfaceClip *, s32, s32, s32, s32);
-#define g_ScreenPresent GLOBAL(0x0049f9bc, PresentFn)
-#define CREDITS_WAVE_VTABLE ((void **)0x0049bc70)
+#define g_ScreenPresent NAT(GLOBAL(0x0049f9bc, PresentFn P32))
+#define CREDITS_WAVE_VTABLE ((void *P32 *)0x0049bc70)
 #define CB_READ ((void *)0x0041c1c0)
 #define CB_SEEK ((void *)0x0041c1e0)
 #define MOVIE_WNDPROC ((void *)0x0041c700)
@@ -92,12 +92,12 @@ typedef StreamHandler *(__thiscall *WshCtorFn)(StreamHandler *);
 #define WAVEPLAYER_init XL(0x4b54b8, WpInitFn)
 #define WAVESTREAMHANDLER_ctor XL(0x4b5504, WshCtorFn)
 typedef HANDLE(__stdcall *CreateThreadFn)(void *, u32, void *, void *, u32, u32 *);
-#define k_CreateThread (*(CreateThreadFn *)0x004b5320)
-#define k_CloseHandle (*(BOOL(__stdcall **)(HANDLE))0x004b5314)
-#define k_Sleep (*(void(__stdcall **)(u32))0x004b5310)
-#define k_FindResourceA (*(HANDLE(__stdcall **)(HANDLE, u32, u32))0x004b532c)
-#define k_LoadResource (*(HANDLE(__stdcall **)(HANDLE, HANDLE))0x004b5328)
-#define k_LockResource (*(void *(__stdcall **)(HANDLE))0x004b5324)
+#define k_CreateThread NAT(*(CreateThreadFn P32 *)0x004b5320)
+#define k_CloseHandle NAT(*(BOOL(__stdcall *P32 *)(HANDLE))0x004b5314)
+#define k_Sleep NAT(*(void(__stdcall *P32 *)(u32))0x004b5310)
+#define k_FindResourceA NAT(*(HANDLE(__stdcall *P32 *)(HANDLE, u32, u32))0x004b532c)
+#define k_LoadResource NAT(*(HANDLE(__stdcall *P32 *)(HANDLE, HANDLE))0x004b5328)
+#define k_LockResource NAT(*(void *(__stdcall *P32 *)(HANDLE))0x004b5324)
 typedef s32(__thiscall *ShInitCbFn)(StreamHandler *, void *, void *, void *, void *, s32);
 typedef s32(__thiscall *ShSeekFrameFn)(StreamHandler *, s32);
 typedef s32(__thiscall *WpRunFn)(CreditsWave *, s32);
@@ -122,7 +122,7 @@ u32 __fastcall File_ReadLong(FileBase *f);
 s32 __thiscall CreditsWave_Present(CreditsWave *w, s32 unused) {
   if (w->owner->wave_state & 0x80) return 0;
   if (w->frames_left < 1) {
-    ((ShSeekFrameFn)((void **)w->stream->vtable)[8])(w->stream, 0);
+    ((ShSeekFrameFn)((void *P32 *)w->stream->vtable)[8])(w->stream, 0);
     w->frames_left = 0x7fffffff;
   }
   return 1;
@@ -273,7 +273,7 @@ s32 __cdecl Credits_Play(const char *name, const char *wave, u8 sound, u32 font)
     File_Open(&wfile, wave, 1, 1, 0);
     void *mem = XL_new(0xb0);
     stream = mem ? WAVESTREAMHANDLER_ctor(mem) : 0;
-    if (!((ShInitCbFn)((void **)stream->vtable)[2])(stream, CB_READ, &wfile, CB_SEEK, &wfile, 1))
+    if (!((ShInitCbFn)((void *P32 *)stream->vtable)[2])(stream, CB_READ, &wfile, CB_SEEK, &wfile, 1))
       FatalError(S_WAVE_OPEN, wave);
     Movie_ReopenDirect(&wfile, (SigStreamer *)stream);
     sound = (stream->flags & 4) >> 2;
@@ -318,7 +318,7 @@ s32 __cdecl Credits_Play(const char *name, const char *wave, u8 sound, u32 font)
     if (at_end(&iff)) {
       volume -= 20;
       fade_rows--;
-      if (sound) ((SetVolumeFn)(*(void ***)wp.dsbuffer)[0x3c / 4])(wp.dsbuffer, volume);
+      if (sound) ((SetVolumeFn)(*(void *P32 *P32 *)wp.dsbuffer)[0x3c / 4])(wp.dsbuffer, volume);
     }
     s32 rows = (s32)ll_div(elapsed, ticks);
     if (rows > 20) rows = 20;
@@ -373,7 +373,7 @@ finish:
   Mem_Free(ring);
   Mem_Free(st.scratch);
   Mem_Free(st.text.pixels);
-  if (stream) stream->vtable->deleting_dtor(stream, 1);
+  if (stream) NAT(stream->vtable->deleting_dtor)(stream, 1);
   WndProc_RemoveHandler(MOVIE_WNDPROC);
   File_Close(&iff.file);
   File_Close(&wfile);

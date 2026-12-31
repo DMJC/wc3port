@@ -14,7 +14,7 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U32(p, o) (*(u32 *)((u8 *)(p) + (o)))
-#define P(p, o) (*(u8 **)((u8 *)(p) + (o)))
+#define P(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*((u8 *)(p) + (o)))
 #define B(a) GLOBAL(a, u8)
 
@@ -27,9 +27,9 @@
 #define EOFF(f) I32(f, 0x94)
 #define ETYPE(f) I32(f, 0x98)
 #define TABLE(f) P(f, 0xa0)
-#define TREES ((u8 **)0x004b2518)
+#define TREES ((u8 *P32 *)0x004b2518)
 #define g_TreeFilesInit B(0x004a7e70)
-#define g_PakReadBuffer GLOBAL(0x004a7e68, u8 *)
+#define g_PakReadBuffer GLOBAL(0x004a7e68, u8 *P32)
 #define TAG_PAKT 0x544b4150u
 #define TAG_FORM 0x4d524f46u
 
@@ -49,7 +49,7 @@
 #define Mem_Free ORIG(0x00480c92, void(__cdecl *)(void *))
 #define crt_atexit ORIG(0x00490a00, s32(__cdecl *)(void *))
 typedef s32(__stdcall *GetDiskFreeSpaceA_t)(const char *, u32 *, u32 *, u32 *, u32 *);
-#define GetDiskFreeSpaceA GLOBAL(0x004b53a8, GetDiskFreeSpaceA_t)
+#define GetDiskFreeSpaceA NAT(GLOBAL(0x004b53a8, GetDiskFreeSpaceA_t P32))
 /* same-file callees, through their addresses (the tests stub them) */
 #define X_LegacyType ORIG(0x00484180, u8(__thiscall *)(u8 *, u32))
 #define X_TypeCode ORIG(0x004841d0, u8(__thiscall *)(u8 *, u32))
@@ -229,7 +229,7 @@ s32 __thiscall Pak_ReadEntry(u8 *f, s32 i, u8 *buf) {
 }
 /* 00484a50 (at exit): every open tree closed */
 void __cdecl TreeFile_CloseAll(void) {
-  for (u8 **t = TREES; t < TREES + 8; t++)
+  for (u8 *P32 *t = TREES; t < TREES + 8; t++)
     if (*t) { File_Close(*t); *t = 0; }
 }
 /* 004849f0 (the tree's close-time cleanup): its unpacked members and its
@@ -334,7 +334,7 @@ void __fastcall IffFile_WriteFormEnd(u8 *f) {
   File_WriteLong(f, Bswap32((u32)len));
   POS(f) = end;
   if (end & 1) File_WriteByte(f, 0);
-  P(f, 0x88) = *(u8 **)P(f, 0x88);
+  P(f, 0x88) = *(u8 *P32 *)P(f, 0x88);
   op_delete(st);
 }
 
@@ -359,6 +359,7 @@ const Hook pakfile_hooks[] = {
   {0x004861e0, (void *)IffFile_WriteFormEnd, "IffFile_WriteFormEnd"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: each hook against the original on the same random file (an
    in-memory image read and written through stubs) */
 static u32 g_pk_seed, g_pk_fold;
@@ -536,3 +537,6 @@ static int t_pakfile(void) {
   return bad;
 }
 const Test pakfile_tests[] = {{"pak files and iff writer", t_pakfile}, {0}};
+#else
+const Test pakfile_tests[] = {{0}};
+#endif

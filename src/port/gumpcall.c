@@ -12,19 +12,19 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U16(p, o) (*(u16 *)((u8 *)(p) + (o)))
-#define VT(g, o) (*(void ***)(g))[(o) / 4]
+#define VT(g, o) (*(void *P32 *P32 *)(g))[(o) / 4]
 
 #define SRC_GC ((const char *)0x004a19d0)
-#define SCREEN GLOBAL(0x0049f97c, u8 *)
+#define SCREEN GLOBAL(0x0049f97c, u8 *P32)
 #define LANGUAGE GLOBAL(0x004a9720, s32)
-#define FONTS GLOBAL(0x004a95d0, u8 *)
+#define FONTS GLOBAL(0x004a95d0, u8 *P32)
 #define SND ((u8 *)0x004a9580)
 #define SND_MUTED GLOBAL(0x0049f280, s32)
 #define SND_VOLUME GLOBAL(0x0049f278, s32)
-#define EVQ GLOBAL(0x004a7b48, u8 *)
-#define POINTER GLOBAL(0x004b19a4, u8 *)
+#define EVQ GLOBAL(0x004a7b48, u8 *P32)
+#define POINTER GLOBAL(0x004b19a4, u8 *P32)
 #define STACK_TOP GLOBAL(0x004a7b4c, s32)
-#define STACK ((u8 **)0x004b2000)
+#define STACK ((u8 *P32 *)0x004b2000)
 #define WHITE ((u8 *)0x004aa650)
 #define END 0xface7fff
 
@@ -249,7 +249,7 @@ u8 *__thiscall GumpT205_ctor(u8 *g, u8 *f, u8 *parent, s32 id, u32 mask) {
   else { File_Close(f); FatalError((const char *)0x0049f37c, SRC_GC, 0x14ae); }
   IffFile_ExitForm(f);
   IffFile_ExitForm(f);
-  s32 h = Font_Height(*(u8 **)(FONTS + 0x1c)) + 10;
+  s32 h = Font_Height(*(u8 *P32 *)(FONTS + 0x1c)) + 10;
   I32(g, 0x24) = 0;
   I32(g, 0x30) = h;
   I32(g, 0x28) = 0xa;
@@ -273,7 +273,7 @@ void __thiscall GumpT205_Draw(u8 *g, s32 x_, s32 y_) {
   if (k > 2) crt_sprintf(buf, (const char *)0x004a0848);
   else if ((u32)LANGUAGE <= 2) crt_sprintf(buf, (const char *)txt[k][LANGUAGE]);
   s32 w = 0;
-  for (s32 i = 0; i < cs_len(buf); i++) w += Font_GetGlyph(*(u8 **)(FONTS + 0x1c), (s8)buf[i]);
+  for (s32 i = 0; i < cs_len(buf); i++) w += Font_GetGlyph(*(u8 *P32 *)(FONTS + 0x1c), (s8)buf[i]);
   if (GLOBAL(0x004a0fdc, s32)) DrawText(SCREEN, (0x280 - w) / 2 - 1, 0xa, I32(FONTS, 0x1c), buf, WHITE);
   I32(g, 0x40) = 0;
 }
@@ -295,6 +295,7 @@ const Hook gumpcall_hooks[] = {
   {0x004188a0, (void *)GumpT205_Draw, "GumpT205_Draw"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: every hook against the original on the same random state */
 static u32 g_gk_seed, g_gk_fold, g_gk_ev[8], g_gk_vt[24];
 static u8 g_gk_g[0x100], g_gk_f[0xa0], g_gk_f2[0xa0], g_gk_fonts[0x20], g_gk_ptr[0x20], g_gk_top[0x40], g_gk_parent[4];
@@ -371,7 +372,7 @@ static int t_gumpcall(void) {
     for (int s = 0; s < 2; s++) {
       g_gk_seed = seed; g_gk_fold = 0;
       for (int i = 0; i < 0x100; i += 4) *(u32 *)(g_gk_g + i) = gk_rand() & 1 ? (u32)gk_r(-1, 9) : gk_word();
-      *(u32 **)g_gk_g = g_gk_vt;
+      *(u32 *P32 *)g_gk_g = g_gk_vt;
       for (int o = 0x24; o <= 0x30; o += 4) I32(g_gk_g, o) = gk_r(0, 300);
       for (int o = 0x74; o <= 0x8c; o += 0x18) I32(g_gk_g, o) = gk_r(0, 20);
       for (int o = 0xb8; o <= 0xc0; o += 4) I32(g_gk_g, o) = gk_r(0, 20);
@@ -435,3 +436,6 @@ static int t_gumpcall(void) {
   return bad;
 }
 const Test gumpcall_tests[] = {{"callsign gump", t_gumpcall}, {0}};
+#else
+const Test gumpcall_tests[] = {{0}};
+#endif

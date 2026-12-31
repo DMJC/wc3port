@@ -63,6 +63,7 @@ const Hook statinit_ctor_hooks[] = {
   {0x004818e0, (void *)Init_Ctor4818e0, "Init_Ctor4818e0"},
   {0, 0, 0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: the data section saved, the original run, the result kept,
    the section restored, the port run; both compared with the call logs
    (atexit and the allocators stubbed: memory from one arena, reset for
@@ -130,3 +131,6 @@ static int t_initctors(void) {   /* on a random object: the bytes and eax */
   return bad;
 }
 const Test statinit_tests[] = {{"static initialisers", t_statinit}, {"initialiser constructors", t_initctors}, {0}};
+#else
+const Test statinit_tests[] = {{0}};
+#endif

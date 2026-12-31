@@ -16,8 +16,8 @@
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U32(p, o) (*(u32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(o, off, T) ((T)((*(void ***)(o))[(off) / 4]))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(o, off, T) ((T)((*(void *P32 *P32 *)(o))[(off) / 4]))
 
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
@@ -31,7 +31,7 @@
 #define Random_Int ORIG(0x0046fc30, s32(__cdecl *)(s32))
 #define Vec3_ApproxLength ORIG(0x0046f320, s32(__cdecl *)(s32, s32, s32))
 #define FixedMul ORIG(0x0046eacf, s32(__cdecl *)(s32, s32))
-#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 **))
+#define ObjectList_Next ORIG(0x00486a40, u8 *(__thiscall *)(u8 *, u8 *P32 *))
 #define PartList_FindById ORIG(0x0044f120, u8 *(__thiscall *)(u8 *, s32))
 #define Part_GetCastName ORIG(0x0044ea60, const char *(__thiscall *)(u8 *))
 #define Part_GetPosition ORIG(0x0044ea80, s32 *(__thiscall *)(u8 *, s32 *))
@@ -54,7 +54,7 @@
 #define Ship439830 ORIG(0x00439830, void(__thiscall *)(u8 *))
 #define Ship4399e0 ORIG(0x004399e0, void(__thiscall *)(u8 *))
 
-#define g_Mission GLOBAL(0x004a41ac, u8 *)
+#define g_Mission GLOBAL(0x004a41ac, u8 *P32)
 #define g_Language GLOBAL(0x004a9720, s32)
 #define g_FrameTicks GLOBAL(0x004ab280, s32)
 #define g_DistScale GLOBAL(0x004ab124, s32)
@@ -476,7 +476,7 @@ void __fastcall MissionVM_Run(u8 *vm) {
         s32 o1[3], a[3], *s = SpotList_GetPosition(m + 0x23, o1, ARG);
         a[0] = s[0]; a[1] = s[1]; a[2] = s[2];
         n = 0;
-        u8 *it = 0, *cur;
+        u8 *it = 0, *P32 cur;
         for (;;) {
           cur = it;
           if (it && PTR(it, 0x10)) it = PTR(it, 0x10);
@@ -580,6 +580,7 @@ const Hook missionvm_hooks[] = {
   {0, 0, 0}
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- test: random forward-only programs (labels, calls into call-free
    sub-programs, a zero terminator) over a random mission, and the list
    loaders over a stub IFF; callees are stubs that fold their arguments */
@@ -650,7 +651,7 @@ static s32 mv_fm(u32 ecx, const u32 *a) { mv_fold(a[0]); mv_fold(a[1]); return (
 static s32 mv_next(u32 ecx, const u32 *a) {
   if (g_mv_nx++ >= 5 || !mvs(0, 5)) return 0;
   u8 *o = MB(MV_LOBJ) + 0xe0 * mvs(0, 3);
-  *(u8 **)a[0] = o;
+  *(u8 *P32 *)a[0] = o;
   return (s32)o;
 }
 static s32 mv_byid(u32 ecx, const u32 *a) { mv_fold(ecx); mv_fold(a[0]); return (s32)a[0] >= 100 ? 0 : (s32)(MB(MV_PART) + 0x80 * (a[0] & 3)); }
@@ -779,7 +780,7 @@ static int t_missionvm(void) {
     PTR(MB(MV_REF), 0) = mvr(0, 1) ? MB(MV_OBJ) : 0;
     /* globals */
     MVG(*g = (u8)rng_next());
-    GLOBAL(0x4a2d90, u8) = (u8)mvr(0, 1); GLOBAL(0x4a41ac, u8 *) = m; GLOBAL(0x4a9720, s32) = mvr(0, 2); GLOBAL(0x4ab3c0, s32) = 0x1234;
+    GLOBAL(0x4a2d90, u8) = (u8)mvr(0, 1); GLOBAL(0x4a41ac, u8 *P32) = m; GLOBAL(0x4a9720, s32) = mvr(0, 2); GLOBAL(0x4ab3c0, s32) = 0x1234;
     GLOBAL(0x4ab124, s32) = mvr(0x100, 0x20000); GLOBAL(0x4ab280, s32) = mvr(0, 0x200);
     GLOBAL(0x4b17c4, s32) = mvr(0, 1) ? 0 : mvr(-0x100, 0x800); GLOBAL(0x4b17c8, s32) = mvr(0, 1) ? 0 : mvr(-0x100, 0x800);
     if (!mvr(0, 3)) {   /* a countdown that runs out exactly this frame */
@@ -838,3 +839,6 @@ static int t_missionvm(void) {
   return bad;
 }
 const Test missionvm_tests[] = {{"mission vm", t_missionvm}, {0}};
+#else
+const Test missionvm_tests[] = {{0}};
+#endif

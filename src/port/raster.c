@@ -43,17 +43,17 @@ static s32 mulshift(s32 step, s32 k) { return (s32)(u32)((u64)((s64)step * (s32)
 typedef struct Walk Walk;
 typedef void (*SpanFn)(Walk *w, u8 *row, const s32 *L, const s32 *R, s32 r);
 struct Walk {
-  u8 *origin;
+  u8 *P32 origin;
   s32 pitch, w, h, k;                 /* k: rows cut off above row 0 */
   int xclip;
-  const RVert *base, *end;
+  const RVert *P32 base, *P32 end;
   int na;                             /* interpolants besides x */
   u8 off[2];                          /* their offsets in RVert */
-  const void *ctx;                    /* span data: colour, table, texture */
+  const void *P32 ctx;                    /* span data: colour, table, texture */
   s32 mode, dither;
   int keep_up;                        /* dither: a first edge going up is kept */
 };
-typedef struct { const RVert *cur, *nxt; s32 cnt; s32 val[4], stp[4]; } Edge;
+typedef struct { const RVert *P32 cur, *P32 nxt; s32 cnt; s32 val[4], stp[4]; } Edge;
 
 static s32 attr(const RVert *v, u8 off) { return *(const s32 *)((const u8 *)v + off); }
 static const RVert *step_v(const Walk *w, const RVert *v, int dir) {
@@ -327,9 +327,9 @@ void __cdecl SurfaceClip_Free(SurfaceClip *c) { Mem_Free(c); }
    each field is cur + round((prev - cur) * t). */
 #define g_ClipBuf ((RVert *)0x004a75c8)
 #define g_RasterPitch GLOBAL(0x004a74c4, s32)
-#define g_RasterPixels GLOBAL(0x004a74cc, u8 *)
-#define g_RasterVerts GLOBAL(0x004a74d0, RVert *)
-#define g_RasterVertsEnd GLOBAL(0x004a74d4, RVert *)
+#define g_RasterPixels GLOBAL(0x004a74cc, u8 *P32)
+#define g_RasterVerts GLOBAL(0x004a74d0, RVert *P32)
+#define g_RasterVertsEnd GLOBAL(0x004a74d4, RVert *P32)
 #define g_RasterArg5 GLOBAL(0x004a7554, s32)
 #define g_RasterArg6 GLOBAL(0x004a75bc, s32)
 #define g_RasterArg7 GLOBAL(0x004a75c0, s32)
@@ -337,7 +337,7 @@ void __cdecl SurfaceClip_Free(SurfaceClip *c) { Mem_Free(c); }
 #define g_ClipUV GLOBAL(0x004a7748, u32)
 #define g_ClipW GLOBAL(0x004a774c, u32)
 #define g_ClipColour GLOBAL(0x004a7750, u32)
-#define g_SpanTable ((void **)0x00476080)
+#define g_SpanTable ((void *P32 *)0x00476080)
 
 static s32 clip_t(s32 num, s32 den) {
   int neg = 0;
@@ -373,7 +373,11 @@ static s32 clip_pass(const RVert *in, s32 n, RVert *out, int axis, s32 bound, in
 static void *g_spanfn;
 static void call_span(void *fn) {     /* the original span routines keep no registers */
   g_spanfn = fn;
+#if defined(__x86_64__)   /* (an unported span routine: the trap in the original's code) */
+  ((void (*)(void))fn)();
+#else
   __asm__ volatile("pushl %%ebp\n\tcalll *%0\n\tpopl %%ebp" : : "m"(g_spanfn) : "eax", "ebx", "ecx", "edx", "esi", "edi", "memory", "cc");
+#endif
 }
 
 
@@ -565,6 +569,7 @@ const Hook raster_hooks[] = {
   {0},
 };
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test: each filler against the original on twin 320x200
    surfaces (guarded) with random clip boxes and polygons: mostly convex
    ones in either winding, some arbitrary vertex lists (the abort paths),
@@ -757,3 +762,6 @@ static int t_clipdraw(void) {
 }
 const Test raster_tests[] = {{"polygon fillers (flat, gouraud, dither, remap, textured)", t_raster},
                              {"polygon clip and spans", t_clipdraw}, {0}};
+#else
+const Test raster_tests[] = {{0}};
+#endif

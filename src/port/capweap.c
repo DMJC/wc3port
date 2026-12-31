@@ -17,8 +17,8 @@
 
 #define I32(p, o) (*(s32 *)((u8 *)(p) + (o)))
 #define U8(p, o) (*(u8 *)((u8 *)(p) + (o)))
-#define PTR(p, o) (*(u8 **)((u8 *)(p) + (o)))
-#define VT(p) (*(void ***)(p))
+#define PTR(p, o) (*(u8 *P32 *)((u8 *)(p) + (o)))
+#define VT(p) (*(void *P32 *P32 *)(p))
 #define SHL(x, n) ((s32)((u32)(x) << (n)))
 #define op_new ORIG(0x00491080, u8 *(__cdecl *)(u32))
 #define op_delete ORIG(0x00490810, void(__cdecl *)(void *))
@@ -276,6 +276,7 @@ const Hook capweap_hooks[] = {
   {0x00442630, (void *)CapitalWeapons_CheckTurretHit, "CapitalWeapons_CheckTurretHit"}, {0x004429a0, (void *)CapitalWeapons_CheckCargoHit, "CapitalWeapons_CheckCargoHit"},
   {0}};
 
+#ifndef PORT_NO_TESTS   /* (the self-tests: the DLL build only) */
 /* ---- self-test: against the original with recorded callees; the math
    and strncpy run for real */
 typedef struct {
@@ -355,7 +356,7 @@ static void c_build(CSide *S) {
   int sc = crnd(8, 16);
   for (int i = 0; i < 8; i++) {
     u8 *t = S->sp[i];
-    *(void ***)t = g_cvt;
+    *(void *P32 *P32 *)t = g_cvt;
     PTR(t, 0x10) = (i == 3 || i == 7 || !crnd(0, 5)) ? 0 : S->sp[i + 1];
     PTR(t, 0x24) = S->ttype;
     for (int k = 0; k < 3; k++) I32(t, 0x28 + 4 * k) = c[k] + crnd(-(1 << sc), 1 << sc);
@@ -366,12 +367,12 @@ static void c_build(CSide *S) {
   PTR(S->lst[0], 0x10) = crnd(0, 5) ? S->sp[0] : 0; PTR(S->lst[1], 0x10) = crnd(0, 5) ? S->sp[4] : 0;
   PTR(S->ttype, 0x28) = S->tappr; I32(S->tappr, 0x10) = crnd(0, 1 << (sc - 1));
   u8 *p = S->p;
-  *(void ***)p = g_cvt;
+  *(void *P32 *P32 *)p = g_cvt;
   PTR(p, 0x24) = S->ptype; PTR(S->ptype, 0x28) = S->pappr; I32(S->pappr, 0x10) = crnd(0, 1 << (sc - 2));
   for (int k = 0; k < 3; k++) I32(p, 0x28 + 4 * k) = c[k] + crnd(-(1 << sc), 1 << sc);
   for (int k = 0; k < 3; k++) I32(p, 0x58 + 4 * k) = crnd(-1 << (sc - 2), 1 << (sc - 2));
   if (!crnd(0, 5)) for (int k = 0; k < 3; k++) I32(p, 0x58 + 4 * k) = 0;
-  *(void ***)S->dtype = g_cdvt;
+  *(void *P32 *P32 *)S->dtype = g_cdvt;
   I32(S->st, 0x4b) = crnd(-0x40, 0x100); I32(S->st, 0x4f) = crnd(0, 0x40000); I32(S->st, 0x53) = crnd(0, 0x100);
 }
 #define CNOP 14
@@ -459,3 +460,6 @@ static int t_capweap(void) {
   return bad;
 }
 const Test capweap_tests[] = {{"capital weapons", t_capweap}, {0}};
+#else
+const Test capweap_tests[] = {{0}};
+#endif
