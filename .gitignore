@@ -1,0 +1,9 @@
+# build output (build.sh, sa/build.sh) and the generated-table link
+/build/
+/sa/gen
+# the Wine prefix and the run folders (game data links, saves, logs)
+/prefix/
+/run/
+/run_sa/
+/run_sat/
+*.log

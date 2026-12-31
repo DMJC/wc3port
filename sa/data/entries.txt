@@ -1,0 +1,62 @@
+# entry points that Ghidra has inside other functions (call targets, vtable
+# and callback pointers), from the disassembly: address and the function they sit in
+402530 GGump_GetFrame data 49b1b4,49b204,49b254
+404540 App_PrintAndExit called from 404788
+405780 Video_SetPaletteRange (inside) data 49f9b0
+4057b0 Video_SetPaletteRange (inside) data 49f9b4
+405dc0 FUN_00405da0 (inside) data 49f9c0
+40da40 ExtentBox_DrawDebug data 49b57c
+40f6b0 Pointer_Create (inside) data 49b3b0
+40f730 FUN_0040f720 (inside) data 49b3b8
+40fc70 Fixed_FromInt (inside) imm 46367f
+410fa0 CockpitText_Update (inside) imm 410e13
+410fb0 CockpitText_Update (inside) imm 410d95
+424540 TerrainView_UpdateCells (inside) data 49be00,49be10
+424550 TerrainView_UpdateCells (inside) data 49bdfc
+424580 TerrainView_UpdateCells (inside) data 49be08
+424590 TerrainView_UpdateCells (inside) data 49be0c
+4247b0 CapitalDamage_HullDamage data 49be3c
+425230 Face_SetShadeOverride (inside) data 49bf48
+425240 Face_SetShadeOverride (inside) data 49bf4c
+425280 FUN_00425270 (inside) data 49bf58
+425290 FUN_00425270 (inside) data 49bf5c
+4252b0 SuprFace_UsesVertexIn (inside) data 49bf64
+4252c0 SuprFace_UsesVertexIn (inside) data 49bf14
+4252d0 SuprFace_UsesVertexIn (inside) data 49bf18
+4252e0 SuprFace_UsesVertexIn (inside) data 49bf1c
+4252f0 SuprFace_UsesVertexIn (inside) data 49bf20
+425300 SuprFace_UsesVertexIn (inside) data 49bf24
+425310 SuprFace_UsesVertexIn (inside) data 49bf2c
+425320 SuprFace_UsesVertexIn (inside) data 49bf30
+425330 SuprFace_UsesVertexIn (inside) data 49bf38
+42b110 CapitalControl_FollowMission (inside) imm 42afbf
+42c550 SuprTri_HitTestSubInstance data 49c218,49c270,49c2c8
+434ee0 FUN_00434ee0 called from 44e4a2
+445d90 FUN_00445d80 (inside) imm 445717
+446720 FUN_00446380 (inside) imm 446494
+4495f0 ObjectCell_Load (inside) data 49ce38
+449660 TerrainObjects_Draw (inside) data 49ce3c
+44b850 FUN_0044b850 called from 44b81d
+4563d0 Mem_LocalFree called from 41c6f0,456400
+4581e0 FUN_004581d0 (inside) data 49bcdc
+4581f0 FUN_004581d0 (inside) data 49bce0
+458200 FUN_004581d0 (inside) data 49bce4
+458210 FUN_004581d0 (inside) data 49bce8
+45bc60 FighterDamage_HullDamage data 49d21c
+460770 Palette_GammaMapEntries called from 4607ba
+470450 FUN_00470410 (inside) imm 47042e
+470470 FUN_00470410 (inside) data 49d5a8
+470480 FUN_00470410 (inside) data 49d5b0
+470490 FUN_00470410 (inside) data 49b3b4,49d5ac
+4826e0 ScreenBase_Update data 49c760,49d650
+482f90 App_WaitForMessage called from 412a0d
+483580 IffFile_OpenForm (inside) imm 483535
+486010 Mem_GetAvailPhys (inside) called from 4047da,452cbe
+487bc0 FUN_00487bc0 data 49b3e8,49c7a0,49c8a8
+488bb0 Face_ctor (inside) data 49bf10
+48f0e0 PolyTriUGouraud_Draw (inside) data 49db70
+48f990 FUN_0048f870 (inside) data 49dbd0
+48fe90 FUN_0048fd10 (inside) data 49dc30
+490320 PolyTriUTexGouraud_Draw (inside) data 49dc90
+408760 GameflowStack_dtor (a lone ret after 408750) src statics.c
+4709b0 (a lone ret) src kbmouse.c
