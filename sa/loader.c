@@ -183,6 +183,11 @@ static int text_write(u32 at, const u8 *b, int n, const char *what) {
   for (int i = 0; i < n; i++) { u32 k = at + i - TEXT_START; g_written[k >> 3] |= 1 << (k & 7); ((u8 *)at)[i] = b[i]; }
   return 1;
 }
+static int taken(u32 at) {   /* whether a jump already starts at at */
+  if (at < TEXT_START || at >= TEXT_END) return 0;
+  u32 k = at - TEXT_START;
+  return (g_written[k >> 3] >> (k & 7)) & 1;
+}
 static int put_jump(u32 at, void *fn, const char *what) {
   if (at >= 0x004b5000 && at < 0x004b6000) { *(u32 *)(unsigned long)at = (u32)(unsigned long)fn; return 1; }   /* an import slot (4 bytes) */
   if (at < TEXT_START || at + 5 > TEXT_END) { sa_log("hook %s at %x: not in the code section\n", what, at); return 0; }
@@ -206,6 +211,7 @@ static const Stub g_stubs[] = {
 static u8 *g_tramp;
 static int g_ntramp;
 static int put_stub(const Stub *s) {
+  if (taken(s->addr)) return 0;   /* (a port function took it: the tables list every stub) */
   u8 b[8]; int n = 0;
   if (s->kind == 7) { b[0] = 0xe9; *(s32 *)(b + 1) = (s32)(s->value - (s->addr + 5)); return text_write(s->addr, b, 5, "jump thunk"); }
   if (s->kind == 6) {
@@ -230,6 +236,7 @@ static int put_stub(const Stub *s) {
 }
 #else
 static int put_stub(const Stub *s) {
+  if (taken(s->addr)) return 0;   /* (a port function took it: the tables list every stub) */
   u8 b[12]; int n = 0;
   if (s->kind == 7) { b[0] = 0xe9; *(s32 *)(b + 1) = (s32)(s->value - (s->addr + 5)); return text_write(s->addr, b, 5, "jump thunk"); }
   if (s->kind == 6) { b[0] = 0xff; b[1] = 0x25; memcpy(b + 2, &s->value, 4); return text_write(s->addr, b, 6, "import thunk"); }

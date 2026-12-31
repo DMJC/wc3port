@@ -45,6 +45,22 @@ llvm-dlltool (import libs from `tools/*.def`). Wine: Lutris wine-staging-11.2.
 64-bit division must not appear in ports (no CRT `__alldiv`); use the
 original's `idiv` via inline asm, as in `FixedDiv`.
 
+### Linux standalone and releases
+    sh sa/build64.sh                 # build/sa64/wc3 (x86-64); CC=clang-21 for another clang
+    sh sa/build.sh                   # build/sa/wc3 (i686); SA_OUT=<dir> builds elsewhere
+    sa/play.sh                       # plays from run_sa (WC3SA_64=1: the 64-bit build)
+    sh sa/tools/package.sh <version> # dist/wc3port-<version>-linux.tar.gz (launcher sa/dist/wc3port)
+    sh sa/tools/update_tables.sh     # regenerate sa/gen from WC3W.EXE (after sa/data changes)
+
+The build needs no game files: the tables it takes from WC3W.EXE (addresses
+and names only) are committed in sa/gen, listing every one-instruction stub;
+the loader skips stubs where a port function already jumps.
+`.github/workflows/release.yml` builds both standalones on Ubuntu 24.04 with
+clang 21 and FFmpeg's headers; pushing a tag `v*` publishes a GitHub release
+with the package, and "Run workflow" builds it as an artifact only. The HD
+movie code loads the FFmpeg libraries of the major versions it was built
+against.
+
 ## Status
 - math.c: FixedMul, FixedDiv, Int_MulDiv, Vec3_Dot, Vec3_Cross,
   Vec3_MulMatrix(T), Vec3_ApproxLength, Fixed16_MulTo. All match the

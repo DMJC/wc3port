@@ -1,4 +1,4 @@
-# gen.py <WC3W.EXE> <outdir>: tables the standalone build needs from the
+# gen.py <WC3W.EXE> <outdir> <functions.txt> [hooked.txt]: tables the standalone build needs from the
 # game's executable (addresses and names only, no code):
 #   imports.h  every import slot: address, DLL, name
 #   inits.h    the C++ static initialisers (49f000-49f240): the one or two
@@ -66,7 +66,9 @@ funcs = []
 for l in open(sys.argv[3]):
     if l.startswith('#') or not l.strip(): continue
     a, s, n = l.split(None, 2); funcs.append((int(a, 16), int(s, 16), n.strip()))
-hooked = set(int(x, 16) for x in open(sys.argv[4]).read().split())
+# (the hooked addresses: optional; without them every stub is listed and the
+# loader skips the ones a port function already took)
+hooked = set(int(x, 16) for x in open(sys.argv[4]).read().split()) if len(sys.argv) > 4 else set()
 def body(a):
     o = off(a - base); b = exe[o:o + 12]
     def ret(i):

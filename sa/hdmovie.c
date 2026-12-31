@@ -59,7 +59,11 @@ AV_FUNCS(AV_DEF)
 #undef AV_DEF
 
 static int av_load(void) {
-  static const char *libs[3] = {"libavutil.so.61", "libavcodec.so.63", "libavformat.so.63"};
+  /* (the libraries of the FFmpeg whose headers this was built with: the
+     structures read here change between major versions) */
+  static const char *libs[3] = {"libavutil.so." AV_STRINGIFY(LIBAVUTIL_VERSION_MAJOR),
+                                "libavcodec.so." AV_STRINGIFY(LIBAVCODEC_VERSION_MAJOR),
+                                "libavformat.so." AV_STRINGIFY(LIBAVFORMAT_VERSION_MAJOR)};
   void *h[3];
   for (int i = 0; i < 3; i++)
     if (!(h[i] = dlopen(libs[i], RTLD_NOW | RTLD_GLOBAL))) { sa_log("hd movies: no %s (%s)\n", libs[i], dlerror()); return 0; }

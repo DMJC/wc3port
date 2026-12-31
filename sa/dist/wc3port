@@ -1,0 +1,55 @@
+#!/bin/sh
+# wc3port: runs the Wing Commander III port on the original game's files.
+#
+# usage: wc3port [--game-dir DIR] [game arguments...]
+#
+# The game folder (with WC3W.EXE and the .TRE files: Kilrathi Saga or the
+# 30th Anniversary Edition) is found from --game-dir, then $WC3_GAME_DIR, then
+# the folder given last time, then the GOG install in ~/Games/gog. It is only
+# read: the port runs in a data folder of its own ($WC3PORT_DATA, default
+# ~/.local/share/wc3port) that links to the game's files and keeps the
+# saves, the settings and the log (wc3sa.log).
+#
+# The 64-bit build runs by default; WC3PORT_32=1 runs the 32-bit one (needs
+# the 32-bit SDL2). Other settings in the environment: WC3SA_FULLSCREEN=0
+# (start in a window; Alt+Enter switches), WC3SA_SCALE (window scale),
+# WC3SA_HDMOVIES=0 (the game's own cutscenes, not the HD ones), WC3SA_NOSOUND=1,
+# WC3SA_NOJOY=1, SDL_AUDIODRIVER.
+set -e
+here=$(cd "$(dirname "$0")" && pwd)
+conf=${XDG_CONFIG_HOME:-$HOME/.config}/wc3port
+data=${WC3PORT_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/wc3port}
+
+game=${WC3_GAME_DIR:-}
+if [ "$1" = "--game-dir" ] && [ -n "$2" ]; then game=$2; shift 2; fi
+if [ -z "$game" ] && [ -f "$conf/gamedir" ]; then game=$(cat "$conf/gamedir"); fi
+if [ -z "$game" ]; then
+  for g in "$HOME/Games/gog/wing-commander-iii-heart-of-the-tiger-30th-anniversary-edition/Kilrathi_Saga" \
+           "$HOME/GOG Games/Wing Commander III/Kilrathi_Saga"; do
+    [ -f "$g/WC3W.EXE" ] && { game=$g; break; }
+  done
+fi
+if [ -z "$game" ] || [ ! -f "$game/WC3W.EXE" ]; then
+  echo "wc3port: the game's folder was not found${game:+ ($game has no WC3W.EXE)}." >&2
+  echo "Run: wc3port --game-dir /path/to/Kilrathi_Saga   (the folder holding WC3W.EXE)" >&2
+  exit 1
+fi
+game=$(cd "$game" && pwd)
+mkdir -p "$conf" "$data"
+printf '%s\n' "$game" > "$conf/gamedir"
+
+# the data folder: links to the game's files; the files the game writes
+# (saves, settings) are copied on first use and then kept here
+for f in "$game"/* "$game"/.[!.]*; do
+  [ -e "$f" ] || continue
+  n=$(basename "$f")
+  case "$n" in
+    *.WSG|*.wsg|WC3.CON|SFOSAVED.DAT) [ -e "$data/$n" ] || cp -p "$f" "$data/$n"; chmod u+w "$data/$n" ;;
+    *) if [ ! -e "$data/$n" ] || [ -L "$data/$n" ]; then ln -sfn "$f" "$data/$n"; fi ;;
+  esac
+done
+
+bin=$here/bin/wc3-x86_64
+if [ "${WC3PORT_32:-0}" != 0 ] || [ "$(uname -m)" != x86_64 ]; then bin=$here/bin/wc3-i686; fi
+cd "$data"
+exec "$bin" "$@"

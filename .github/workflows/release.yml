@@ -1,0 +1,75 @@
+# Release build: the Linux standalones (64-bit and 32-bit) packed with the
+# wc3port launcher. Pushing a tag v* builds and publishes a GitHub release
+# for it; running the workflow by hand ("Run workflow") builds the package
+# and keeps it as a workflow artifact only.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version for the package name (default: dev-<commit>)'
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    env:
+      CC: clang-21
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-multilib binutils python3 \
+            libavcodec-dev libavformat-dev libavutil-dev wget gnupg lsb-release software-properties-common
+          wget -qO /tmp/llvm.sh https://apt.llvm.org/llvm.sh
+          sudo bash /tmp/llvm.sh 21
+          $CC --version
+
+      - name: Version
+        id: ver
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then v=${GITHUB_REF_NAME#v}
+          elif [ -n "${{ inputs.version }}" ]; then v="${{ inputs.version }}"
+          else v=dev-$(git rev-parse --short HEAD); fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "ffmpeg=$(dpkg-query -W -f='${Version}' libavcodec-dev | sed 's/^[0-9]*://; s/-.*//')" >> "$GITHUB_OUTPUT"
+          echo "avcodec=$(grep -h 'define LIBAVCODEC_VERSION_MAJOR' /usr/include/*/libavcodec/version_major.h /usr/include/libavcodec/version_major.h 2>/dev/null | awk '{print $3}' | head -1)" >> "$GITHUB_OUTPUT"
+
+      - name: Build the 64-bit standalone
+        run: sh sa/build64.sh
+
+      - name: Build the 32-bit standalone
+        run: sh sa/build.sh
+
+      - name: Package
+        run: sh sa/tools/package.sh "${{ steps.ver.outputs.version }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wc3port-${{ steps.ver.outputs.version }}-linux
+          path: |
+            dist/*.tar.gz
+            dist/*.sha256
+
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<EOF
+          Linux build of the Wing Commander III port (64-bit and 32-bit). It needs the original game's files (Kilrathi Saga or the 30th Anniversary Edition); see README.txt in the package.
+
+          - Runs on x86-64 Linux with SDL2 (libSDL2-2.0.so.0).
+          - HD cutscenes need FFmpeg ${{ steps.ver.outputs.ffmpeg }} libraries (libavcodec.so.${{ steps.ver.outputs.avcodec }}); without them the game's own cutscenes play.
+          - Built from ${GITHUB_SHA} on Ubuntu 24.04 with clang 21.
+          EOF
+          gh release create "${GITHUB_REF_NAME}" dist/*.tar.gz dist/*.sha256 \
+            --title "wc3port ${GITHUB_REF_NAME}" --notes-file notes.md
